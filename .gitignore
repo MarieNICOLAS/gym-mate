@@ -41,3 +41,11 @@ example
 # generated native folders
 /ios
 /android
+
+# Firebase emulator data and logs (can contain test account data)
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+database-debug.log*
+emulator-data/

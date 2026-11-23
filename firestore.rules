@@ -1,0 +1,173 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function own(uid) { return signedIn() && request.auth.uid == uid; }
+    function member(d) { return signedIn() && request.auth.uid in d.members; }
+    function profile(uid) { return get(/databases/$(database)/documents/users/$(uid)).data; }
+    function text(s, min, max) {
+      return s is string && s.size() >= min && s.size() <= max
+        && (min == 0 || !s.matches('\\s*'));
+    }
+    function sport(s) { return s in ['Musculation', 'Cardio', 'Fitness', 'Yoga', 'Cross-training']; }
+    function slot(a) {
+      let d = a.day;
+      let s = a.start;
+      let e = a.end;
+      // Accessing required fields also rejects a missing key or non-map value.
+      return a.keys().hasOnly(['day', 'start', 'end'])
+        && d is int && d in [1, 2, 3, 4, 5, 6, 7]
+        && s is int && e is int && s >= 0 && s < e && e <= 1440;
+    }
+    function slotAt(a, i) { return a.size() <= i || slot(a[i]); }
+    function availability(a) {
+      // Bounded validation: up to 7 slots, all checked, including drafts.
+      return a is list && a.size() <= 7
+        && slotAt(a, 0) && slotAt(a, 1) && slotAt(a, 2) && slotAt(a, 3)
+        && slotAt(a, 4) && slotAt(a, 5) && slotAt(a, 6);
+    }
+    function complete(d) {
+      return text(d.displayName, 2, 40) && text(d.city, 2, 60)
+        && d.level in ['beginner', 'intermediate', 'advanced']
+        && text(d.goal, 1, 200) && d.sports.size() > 0 && d.availability.size() > 0;
+    }
+    function validProfile(d) {
+      return d.keys().hasAll(['displayName', 'city', 'level', 'goal', 'sports', 'availability', 'gymId', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['displayName', 'city', 'level', 'goal', 'sports', 'availability', 'bio', 'gymId', 'createdAt', 'updatedAt'])
+        && text(d.displayName, 2, 40) && (d.city == '' || text(d.city, 2, 60))
+        && (d.level == null || d.level in ['beginner', 'intermediate', 'advanced'])
+        && text(d.goal, 0, 200) && text(d.get('bio', ''), 0, 280)
+        && d.sports is list && d.sports.size() <= 5
+        && d.sports.toSet().size() == d.sports.size()
+        && d.sports.hasOnly(['Musculation', 'Cardio', 'Fitness', 'Yoga', 'Cross-training'])
+        && availability(d.availability) && d.createdAt is timestamp && d.updatedAt == request.time
+        && (d.gymId == null || (d.gymId is string && complete(d)
+          && exists(/databases/$(database)/documents/gyms/$(d.gymId))));
+    }
+    function uid(s) { return s is string && s.matches('[A-Za-z0-9]+'); }
+    function pair(m) {
+      return m is list && m.size() == 2 && uid(m[0]) && uid(m[1]) && m[0] < m[1];
+    }
+    function pairId(m) { return m[0] + '__' + m[1]; }
+    function validPairKey(id) {
+      let parts = id.split('__');
+      return pair(parts) && signedIn() && request.auth.uid in parts;
+    }
+    function acceptedNow(id) {
+      let before = get(/databases/$(database)/documents/trainingRequests/$(id)).data;
+      let after = getAfter(/databases/$(database)/documents/trainingRequests/$(id)).data;
+      return signedIn() && before.receiverId == request.auth.uid && before.status == 'pending'
+        && before.startsAt > request.time && after.status == 'accepted' && after.respondedAt == request.time;
+    }
+    function sessionMatches(s, r, id) {
+      return s.requestId == id && s.relationId == pairId(r.members) && s.members == r.members
+        && s.gymId == r.gymId && s.sport == r.sport && s.startsAt == r.startsAt
+        && s.endsAt == r.endsAt && s.timeZone == r.timeZone && s.status == 'planned'
+        && s.createdAt == request.time && s.updatedAt == request.time;
+    }
+    function acceptanceLinked(r, id) {
+      let p = pairId(r.members);
+      let rel = getAfter(/databases/$(database)/documents/relations/$(p)).data;
+      let chat = getAfter(/databases/$(database)/documents/chats/$(p)).data;
+      let session = getAfter(/databases/$(database)/documents/trainingSessions/$(id)).data;
+      return rel.members == r.members && rel.gymId == r.gymId
+        && chat.members == r.members && chat.relationId == p && sessionMatches(session, r, id);
+    }
+    match /gyms/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /users/{id} {
+      allow get: if own(id) || (signedIn() && resource.data.gymId != null
+        && resource.data.gymId == profile(request.auth.uid).gymId);
+      allow list: if signedIn() && resource.data.gymId != null
+        && resource.data.gymId == profile(request.auth.uid).gymId;
+      allow create: if own(id) && validProfile(request.resource.data)
+        && request.resource.data.gymId == null && request.resource.data.createdAt == request.time;
+      allow update: if own(id) && validProfile(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (resource.data.gymId == null || request.resource.data.gymId == resource.data.gymId);
+      allow delete: if false;
+    }
+    match /trainingRequests/{id} {
+      allow read: if signedIn() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['senderId', 'receiverId', 'members', 'gymId', 'sport', 'startsAt', 'endsAt', 'timeZone', 'status', 'createdAt', 'respondedAt'])
+        && request.resource.data.keys().hasOnly(['senderId', 'receiverId', 'members', 'gymId', 'sport', 'startsAt', 'endsAt', 'timeZone', 'message', 'status', 'createdAt', 'respondedAt'])
+        && request.resource.data.senderId == request.auth.uid
+        && pair(request.resource.data.members)
+        && request.resource.data.senderId != request.resource.data.receiverId
+        && request.resource.data.members.hasAll([request.resource.data.senderId, request.resource.data.receiverId])
+        && request.resource.data.gymId is string
+        && request.resource.data.gymId == profile(request.auth.uid).gymId
+        && request.resource.data.gymId == profile(request.resource.data.receiverId).gymId
+        && sport(request.resource.data.sport)
+        && request.resource.data.startsAt is timestamp && request.resource.data.endsAt is timestamp
+        && request.resource.data.startsAt > request.time && request.resource.data.endsAt > request.resource.data.startsAt
+        && text(request.resource.data.timeZone, 1, 100) && text(request.resource.data.get('message', ''), 0, 500)
+        && request.resource.data.status == 'pending' && request.resource.data.respondedAt == null
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && resource.data.receiverId == request.auth.uid && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt'])
+        && request.resource.data.respondedAt == request.time
+        && (request.resource.data.status == 'rejected'
+          || (request.resource.data.status == 'accepted' && resource.data.startsAt > request.time
+            && acceptanceLinked(resource.data, id)));
+      allow delete: if false;
+    }
+    match /relations/{id} {
+      allow get: if signedIn() && ((exists(/databases/$(database)/documents/relations/$(id)) && member(resource.data))
+        || (!exists(/databases/$(database)/documents/relations/$(id)) && validPairKey(id)));
+      allow list: if member(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['members', 'gymId', 'sourceRequestId', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['members', 'gymId', 'sourceRequestId', 'createdAt'])
+        && pair(request.resource.data.members) && id == pairId(request.resource.data.members)
+        && request.resource.data.sourceRequestId is string
+        && acceptedNow(request.resource.data.sourceRequestId)
+        && request.resource.data.members == getAfter(/databases/$(database)/documents/trainingRequests/$(request.resource.data.sourceRequestId)).data.members
+        && request.resource.data.gymId == getAfter(/databases/$(database)/documents/trainingRequests/$(request.resource.data.sourceRequestId)).data.gymId
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+    match /trainingSessions/{id} {
+      allow read: if member(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['requestId', 'relationId', 'members', 'gymId', 'sport', 'startsAt', 'endsAt', 'timeZone', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['requestId', 'relationId', 'members', 'gymId', 'sport', 'startsAt', 'endsAt', 'timeZone', 'status', 'createdAt', 'updatedAt'])
+        && acceptedNow(id) && sessionMatches(request.resource.data, getAfter(/databases/$(database)/documents/trainingRequests/$(id)).data, id);
+      allow update: if member(resource.data) && resource.data.status == 'planned'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && (request.resource.data.status == 'cancelled'
+          || (request.resource.data.status == 'done' && resource.data.endsAt <= request.time));
+      allow delete: if false;
+    }
+    match /chats/{id} {
+      allow read: if member(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['relationId', 'members', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['relationId', 'members', 'createdAt'])
+        && pair(request.resource.data.members) && id == pairId(request.resource.data.members)
+        && request.resource.data.relationId == id && request.resource.data.createdAt == request.time
+        && request.resource.data.members == getAfter(/databases/$(database)/documents/relations/$(id)).data.members
+        && acceptedNow(getAfter(/databases/$(database)/documents/relations/$(id)).data.sourceRequestId);
+      allow update, delete: if false;
+      match /messages/{messageId} {
+        function access() {
+          let c = get(/databases/$(database)/documents/chats/$(id)).data;
+          let r = get(/databases/$(database)/documents/relations/$(id)).data;
+          return member(c) && member(r) && c.relationId == id && c.members == r.members;
+        }
+        allow read: if signedIn() && access();
+        allow create: if signedIn() && access()
+          && request.resource.data.keys().hasAll(['senderId', 'text', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && text(request.resource.data.text, 1, 1000) && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

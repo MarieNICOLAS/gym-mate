@@ -43,6 +43,16 @@ create the Cloud Firestore database, and configure its access rules before using
 these services. Initialization alone does not verify database access. After
 implementing sign-in, close and reopen the mobile app to verify session restoration.
 
+## Base Firestore et données de démonstration
+
+La couche de données complète (types, services, règles, index et seeds) est documentée
+dans [docs/database.md](docs/database.md). Démarrage local : `npm run db:emulators`,
+puis `npm run db:seed` dans un autre terminal. Les comptes Lina, Sami et Nora et toutes
+les collections du sujet sont préparés dans le projet local `demo-gymmate`.
+Tests : `npm run typecheck` et `npm run db:test` (Node 22.18+/24 LTS et Java 21+).
+Les coordonnées des salles sont prévues pour la future recherche par distance.
+Les écrans actuels ne sont pas encore reliés aux services de profil sportif et de séances.
+
 ## Get a fresh project
 
 When you're ready, run:
