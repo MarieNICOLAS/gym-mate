@@ -1,22 +1,30 @@
-// Les couleurs utilisées sur les trois pages.
-export const palette = {
-  background: "#F6F8F2",
-  surface: "#FFFFFF",
-  surfaceAlt: "#EAF9C8",
+// Charte GymMate : les 5 couleurs de marque, puis les rôles qui les utilisent.
+export const brand = {
+  jacarta: "#3F2A52",
+  darkBlueGray: "#75619D",
+  wisteria: "#BEAEDB",
+  brightGray: "#E6EFF7",
+  blackCoffee: "#3A2D34",
+} as const;
 
-  text: "#1B251D",
-  muted: "#5D695E",
+export const palette = {
+  background: brand.brightGray,
+  surface: "#FFFFFF",
+  surfaceAlt: brand.wisteria,
+
+  text: brand.blackCoffee,
+  muted: brand.darkBlueGray,
   textInverse: "#FFFFFF",
 
-  primary: "#D4F86B",
-  priaryDark: "#B5E647",
-  primaryLight: "#E6F9C8",
+  primary: brand.darkBlueGray,
+  primaryDark: brand.jacarta,
+  primaryLight: brand.wisteria,
 
-  secondary: "#274C35",
-  secondaryLight: "#DCEEE1",
+  secondary: brand.jacarta,
+  secondaryLight: brand.wisteria,
 
-  border: "#D8DFD2",
-  link: "#48601F",
+  border: brand.wisteria,
+  link: brand.jacarta,
 
   success: "#29875B",
   warning: "#F5B942",

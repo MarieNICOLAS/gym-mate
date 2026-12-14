@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "messages",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "senderId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "trainingRequests",
       "queryScope": "COLLECTION",
       "fields": [
@@ -79,5 +87,8 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    { "collectionGroup": "users", "fieldPath": "photoURL", "indexes": [] },
+    { "collectionGroup": "memberProfilesV1", "fieldPath": "photoURL", "indexes": [] }
+  ]
 }

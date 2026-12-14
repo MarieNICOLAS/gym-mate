@@ -41,12 +41,12 @@ export const styles = StyleSheet.create({
   },
   button: {
     backgroundColor: palette.primary,
-    borderRadius: 6,
+    borderRadius: 12,
     padding: 16,
     alignItems: "center",
   },
   buttonText: {
-    color: palette.text,
+    color: palette.textInverse,
     fontSize: 16,
     fontWeight: "600",
   },
@@ -57,9 +57,10 @@ export const styles = StyleSheet.create({
     paddingVertical: 14,
     textDecorationLine: "underline",
   },
+  // Variante secondaire : texte blanc lisible, contrairement à un fond transparent.
   buttonOutline: {
-    backgroundColor: "transparent",
+    backgroundColor: palette.primaryDark,
     borderWidth: 2,
-    borderColor: palette.primary,
+    borderColor: palette.primaryLight,
   },
 });

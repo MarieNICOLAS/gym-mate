@@ -1,8 +1,14 @@
-import { Link } from "expo-router";
+import { Link, Redirect } from "expo-router";
+import { useAuth } from "../hooks/use-auth";
+import { SessionLoading } from "../components/session-loading";
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { styles } from "../styles/common";
 
 export default function HomePage() {
+  const { user, loading } = useAuth();
+  if (loading) return <SessionLoading />;
+  if (user) return <Redirect href="/dashbord/homepage" />;
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.title}>Bienvenue sur GymMate</Text>

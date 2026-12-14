@@ -7,17 +7,22 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
+  View,
 } from "react-native";
+import { MaterialIcon } from "../../components/material-icon";
+import { PasswordInput } from "../../components/password-input";
 import { palette } from "../../constants/palette";
+import { auth, setSessionPersistence } from "../../services/firebase";
 import { styles } from "../../styles/common";
-import { auth } from "../../services/firebase";
 
 export default function LoginPage() {
   // useState garde les valeurs saisies pendant que la page est affichée.
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -33,9 +38,8 @@ export default function LoginPage() {
     setMessage("");
 
     try {
-      // await attend la réponse de Firebase avant d'afficher le succès.
+      await setSessionPersistence(rememberMe);
       await signInWithEmailAndPassword(auth, email.trim(), password);
-      setMessage("Connexion réussie ! Firebase a reconnu ton compte.");
       setPassword("");
     } catch (error) {
       // Si Firebase refuse la connexion, on affiche une explication.
@@ -80,20 +84,33 @@ export default function LoginPage() {
           editable={!loading}
           onChangeText={setEmail}
           keyboardType="email-address"
+          autoComplete="email"
           autoCapitalize="none"
           autoCorrect={false}
         />
 
         <Text style={styles.label}>Mot de passe</Text>
-        <TextInput
+        <PasswordInput
           accessibilityLabel="Mot de passe"
-          style={styles.input}
+          fieldName="le mot de passe"
           value={password}
           editable={!loading}
           onChangeText={setPassword}
-          secureTextEntry
-          autoCapitalize="none"
+          autoComplete="current-password"
         />
+
+        <Pressable
+          accessibilityRole="checkbox"
+          aria-checked={rememberMe}
+          disabled={loading}
+          onPress={() => setRememberMe((current) => !current)}
+          style={loginStyles.rememberRow}
+        >
+          <View style={[loginStyles.checkbox, rememberMe && loginStyles.checked]}>
+            {rememberMe ? <MaterialIcon name="check" color={palette.textInverse} size={16} /> : null}
+          </View>
+          <Text style={styles.label}>Se souvenir de moi</Text>
+        </Pressable>
 
         <Pressable
           accessibilityRole="button"
@@ -110,10 +127,24 @@ export default function LoginPage() {
             {message}
           </Text>
         )}
-        <Link href="/auth/signup" replace style={styles.link}>
+        <Link href="/auth/signup" push style={styles.link}>
           Créer un compte
         </Link>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
+
+const loginStyles = StyleSheet.create({
+  rememberRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10 },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderWidth: 1,
+    borderRadius: 4,
+    borderColor: palette.muted,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checked: { backgroundColor: palette.primary, borderColor: palette.primary },
+});

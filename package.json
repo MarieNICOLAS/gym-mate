@@ -3,6 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
+    "@expo-google-fonts/material-symbols": "0.4.48",
     "@expo/ui": "~57.0.18",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~57.0.23",
@@ -11,7 +12,10 @@
     "expo-font": "~57.0.4",
     "expo-glass-effect": "~57.0.3",
     "expo-image": "~57.0.5",
+    "expo-image-manipulator": "~57.0.18",
+    "expo-image-picker": "~57.0.18",
     "expo-linking": "~57.0.10",
+    "expo-notifications": "~57.0.22",
     "expo-router": "~57.0.21",
     "expo-splash-screen": "~57.0.9",
     "expo-status-bar": "~57.0.1",
@@ -32,6 +36,8 @@
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
     "@types/react": "~19.2.2",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~57.0.2",
     "firebase-admin": "^14.5.1",
     "firebase-tools": "^15.37.0",
     "typescript": "~6.0.3"
@@ -42,11 +48,14 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint",
+    "setup": "npm install && npm run check && npm run lint",
+    "lint": "eslint src scripts tests functions/index.js",
     "typecheck": "tsc --noEmit",
+    "test:unit": "node --experimental-strip-types --test tests/profile.test.mjs tests/firebase-config.test.mjs",
+    "check": "npm run test:unit && npm run typecheck",
     "db:emulators": "firebase emulators:start --project demo-gymmate --only auth,firestore",
     "db:seed": "node scripts/seed.mjs",
-    "db:test": "firebase emulators:exec --project demo-gymmate --only auth,firestore \"node --experimental-strip-types --test --test-concurrency=1 tests/firestore.test.mjs\""
+    "db:test": "firebase emulators:exec --config firebase.test.json --project demo-gymmate --only auth,firestore \"node --experimental-strip-types --test --test-concurrency=1 tests/firestore.test.mjs\""
   },
   "private": true
 }

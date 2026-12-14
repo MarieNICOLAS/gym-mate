@@ -1,20 +1,21 @@
 # Base de données GymMate
 
 Référence : GymMate_Projet_Fil_Rouge_React_Native_Firebase.pdf, édition septembre 2026,
-pages 7, 17–29. Les écrans existants restent inchangés : leur branchement au profil
-sportif et aux fonctionnalités suivantes constitue le travail d'interface à venir.
+pages 7, 17–29. Les écrans du parcours utilisent les services Firestore existants.
 
 ## Modèle et contrats
 
-| Chemin | Champs | Contrat principal |
-|---|---|---|
-| `users/{uid}` | displayName, city, level, goal, sports, availability, bio?, gymId, createdAt, updatedAt | UID Authentication ; propriétaire écrit ; propriétaire et même salle lisent |
-| `gyms/{gymId}` | name, city, address, createdAt ; location?, geohash? | Catalogue administré, lecture connectée, aucune écriture cliente |
-| `trainingRequests/{requestId}` | senderId, receiverId, members, gymId, sport, startsAt, endsAt, timeZone, message?, status, createdAt, respondedAt | Deux participants, création pending, réponse uniquement du destinataire |
-| `relations/{pairId}` | members, gymId, sourceRequestId, createdAt | Une relation par paire, créée lors de la première acceptation |
-| `trainingSessions/{requestId}` | requestId, relationId, members, gymId, sport, startsAt, endsAt, timeZone, status, createdAt, updatedAt | Une séance par demande acceptée |
-| `chats/{pairId}` | relationId, members, createdAt | Création avec la relation ; seuls ses deux membres lisent |
-| `chats/{pairId}/messages/{id}` | senderId, text, createdAt | Auteur connecté, relation valide, 1–1000 caractères, immuable |
+| Chemin                         | Champs                                                                                                            | Contrat principal                                                           |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `users/{uid}`                  | displayName, city, level, goal, sports, availability, bio?, photoURL?, age?, sex?, gymId, createdAt, updatedAt       | UID Authentication ; propriétaire écrit ; propriétaire et même salle lisent |
+| `memberProfilesV1/{uid}`       | displayName, city, level, goal, sports, availability, bio, photoURL?, age?, sex?, gymId                           | Projection sportive vérifiée, liste limitée à la salle de l'utilisateur     |
+| `gymMemberDirectory/{uid}`    | displayName, sports, gymId                                                                                       | Annuaire limité à la salle du compte connecté |
+| `gyms/{gymId}`                 | name, city, address, createdAt ; location?, geohash?, description?, hours?, website?, email?, phone?              | Catalogue administré, lecture connectée, aucune écriture cliente            |
+| `trainingRequests/{requestId}` | senderId, receiverId, members, gymId, sport, startsAt, endsAt, timeZone, message?, status, createdAt, respondedAt | Deux participants, création pending, réponse uniquement du destinataire     |
+| `relations/{pairId}`           | members, gymId, sourceRequestId, createdAt                                                                        | Une relation par paire, créée lors de la première acceptation               |
+| `trainingSessions/{requestId}` | requestId, relationId, members, gymId, sport, startsAt, endsAt, timeZone, status, createdAt, updatedAt            | Une séance par demande acceptée                                             |
+| `chats/{pairId}`               | relationId, members, createdAt                                                                                    | Création avec la relation ; seuls ses deux membres lisent                   |
+| `chats/{pairId}/messages/{id}` | senderId, text, createdAt                                                                                         | Auteur connecté, relation valide, 1–1000 caractères, immuable               |
 
 Les dates sont des Timestamp. Les services utilisent serverTimestamp pour les dates
 d'écriture. Les fixtures historiques du seed utilisent des Timestamp explicites pour
@@ -24,6 +25,24 @@ dans les profils partagés. Les comptes et mots de passe appartiennent à Authen
 Un brouillon contient tous les champs de profil, avec city/goal vides, level et gymId
 nuls, sports/availability vides. Il peut être complété avant le choix d'une salle
 existante. gymId devient ensuite immuable, comme demandé dans le socle.
+
+La collection `users` reste non listable : une condition sur les clés d'un document
+historique ne protège pas fiablement une requête de liste. La découverte utilise la
+projection `memberProfilesV1`, dont les écritures clientes sont limitées aux champs
+sportifs et contrôlées par rapport au profil du propriétaire. La sélection de salle
+et les modifications depuis l'application mettent à jour cette projection dans la même
+transaction. L'annuaire `gymMemberDirectory` est alimenté par ces mêmes écritures et
+est soumis à la même restriction de salle que les profils complets. Les profils existants sont
+publiés à leur prochaine connexion. Le seed complète l'annuaire des comptes de démonstration.
+Un rattrapage administratif
+des comptes historiques nécessite un audit et n'est pas réalisé ici.
+
+Limite : les règles autorisent encore une mise à jour directe de `users` sans mise à
+jour de la projection. Un client modifié peut donc laisser une ancienne copie publique
+de ses propres données sportives. Une tentative de contrainte `getAfter` supplémentaire
+a dépassé la limite d'expressions Firestore pour sept créneaux. Résoudre cette limite
+et vérifier que `memberProfilesV1` ne contient aucun document historique non contrôlé
+avant un déploiement. Les règles ne sont pas déployées automatiquement.
 
 `members` est trié dans toutes les écritures pour simplifier la cohérence ; pairId est
 `members.join('__')`. Les UID admis par cette convention sont alphanumériques (UID
@@ -37,8 +56,13 @@ séparateurs exigeraient une autre convention, comme le signale le PDF p. 25.
   règles Firestore, qui ne disposent pas de boucle. Ce plafond n'est pas une exigence
   du PDF. Il est centralisé dans `availability()` ; les 7 éléments sont contrôlés.
 - Objectif : texte de 1–200 caractères sur un profil complet (vide permis en brouillon).
-- Catalogue de sports proposé : Musculation, Cardio, Fitness, Yoga, Cross-training.
-  À synchroniser dans les types, les choix du formulaire et les règles si on l'étend.
+- Le catalogue comprend Pilates et Stretching. Yoga prénatal, Pilates prénatal
+  et Gym douce prénatale sont proposés aux profils renseignés sur Femme. Leur
+  sélection est visible dans la même salle. L'annuaire abrégé les omet.
+  Une demande de séance doit cibler un sport sélectionné par le destinataire.
+- L'âge et le sexe sont facultatifs. Une photo importée est recadrée et
+  compressée en JPEG et enregistrée dans `photoURL` avec un plafond de 32 Kio.
+  Les anciennes photos HTTPS restent lisibles.
 - `bio` et `message` sont facultatifs ; les services peuvent écrire une chaîne vide.
 - Pas de lastMessage/updatedAt dans les chats : ce sont des extensions facultatives
   du PDF. On évite d'introduire des données redondantes non maintenues.
@@ -64,11 +88,12 @@ de réessayer. Les identifiants d'envoi sont générés une fois par soumission 
 
 Le PDF classe cette fonctionnalité parmi les bonus (p. 32). Préparation compatible
 avec le socle : `gyms.location` (GeoPoint) et `gyms.geohash` (string) sont facultatifs.
-Les trois salles du seed portent des coordonnées **illustratives**, pas des adresses
-de salles réelles. Les adresses sont explicitement fictives.
+Le catalogue du seed référence des établissements réels avec leurs adresses,
+leurs sites officiels et des coordonnées pour l'itinéraire et les futures recherches
+par distance. Les horaires et les contacts renseignés proviennent des fiches des établissements.
 
 La position du téléphone reste en mémoire : elle permet de calculer la distance aux
-salles, sans donner accès aux profils d'une autre salle. Pour trois salles, on peut
+salles, sans donner accès aux profils d'une autre salle. Pour un petit catalogue, on peut
 charger le catalogue et calculer les distances localement. Pour un catalogue important,
 utiliser des bornes geohash puis filtrer les faux positifs par distance réelle. Le geohash
 est indexé automatiquement comme champ simple. Aucun suivi GPS ni permission native
@@ -95,21 +120,25 @@ projet distant `gym-mate-c7e32`.
 
 Interface des émulateurs : http://127.0.0.1:4000.
 
-| Compte | Mot de passe local | Salle |
-|---|---|---|
-| lina@gymmate.example | GymMateDemo2026! | gym_sqy |
-| sami@gymmate.example | GymMateDemo2026! | gym_sqy |
-| nora@gymmate.example | GymMateDemo2026! | gym_paris |
+| Compte               | Mot de passe local | Salle     |
+| -------------------- | ------------------ | --------- |
+| lina@gymmate.example | GymMateDemo2026!   | gym_sqy   |
+| sami@gymmate.example | GymMateDemo2026!   | gym_sqy   |
+| nora@gymmate.example | GymMateDemo2026!   | gym_paris |
 
-Le seed crée les trois salles du PDF, les trois comptes Auth et profils, une demande
-pending, une rejected, trois accepted et leurs séances planned/done/cancelled,
-une relation Lina/Sami, un chat et deux messages. Nora n'a accès à aucun échange A/B.
+Le seed crée 7 salles réelles et 11 comptes Auth de démonstration avec leur profil sportif.
+Sur un import local existant, relancer le seed pour actualiser les anciennes fiches
+fictives et les horaires des séances de démonstration issus de l'ancien seed.
+Chaque profil créé par cette version comprend trois disponibilités hebdomadaires.
+Lina dispose de cinq séances planifiées, d'une séance terminée, d'une séance annulée
+et d'une demande reçue en attente. Les séances relient Lina à Sami ou à Malik.
+Les autres adresses de démonstration sont affichées à la fin du seed.
 Les dates futures sont calculées au premier lancement. Une nouvelle exécution préserve
 les documents, mots de passe et dates existants : elle ne supprime ni ne réinitialise rien.
 Pour des dates de démonstration fraîches, redémarrer les émulateurs **sans import** et
 relancer le seed. Les données locales non exportées disparaissent à leur arrêt.
 
-Un export local généré est disponible dans `emulator-data/` (ignoré par Git).
+Un export local peut être conservé dans `emulator-data/` (ignoré par Git).
 Pour reprendre ses données : `npm run db:emulators -- --import=emulator-data`.
 Pour conserver aussi les modifications de la démonstration, ajouter
 `--export-on-exit=emulator-data`. Ne pas employer cet export pour les tests qui
@@ -121,12 +150,12 @@ preuve de leur sécurité. Les tests utilisent ensuite le SDK client soumis aux 
 ## Tests
 
 ```sh
-npm run typecheck
+npm run check
 npm run db:test
 ```
 
-`db:test` démarre ses propres émulateurs et efface uniquement leur base `demo-gymmate`
-entre les tests. Arrêter les émulateurs de démonstration avant ce lancement.
+La commande `db:test` utilise `firebase.test.json` et les ports 8180 et 9199.
+Les tests refusent de vider Firestore en dehors de ces émulateurs locaux.
 Les index composites sont versionnés dans firestore.indexes.json. L'émulateur ne
 valide pas leur disponibilité en production : les déployer avant d'utiliser les listes.
 

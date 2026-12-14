@@ -1,10 +1,25 @@
-import type { GeoPoint, Timestamp } from 'firebase/firestore';
+import type { GeoPoint, Timestamp } from "firebase/firestore";
 
 // Document IDs are carried separately: they are not duplicated in the document.
 export type WithId<T> = T & { id: string };
-export type Level = 'beginner' | 'intermediate' | 'advanced';
-export type Sport = 'Musculation' | 'Cardio' | 'Fitness' | 'Yoga' | 'Cross-training';
-export interface Availability { day: number; start: number; end: number }
+export type Level = "beginner" | "intermediate" | "advanced";
+export type Sex = "male" | "female";
+export type Sport =
+  | "Musculation"
+  | "Cardio"
+  | "Fitness"
+  | "Yoga"
+  | "Cross-training"
+  | "Pilates"
+  | "Stretching"
+  | "Yoga prénatal"
+  | "Pilates prénatal"
+  | "Gym douce prénatale";
+export interface Availability {
+  day: number;
+  start: number;
+  end: number;
+}
 export interface Profile {
   displayName: string;
   city: string;
@@ -13,14 +28,37 @@ export interface Profile {
   sports: Sport[];
   availability: Availability[];
   bio?: string;
+  photoURL?: string;
+  age?: number;
+  sex?: Sex;
   gymId: string | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
+export type MemberProfile = Pick<
+  Profile,
+  | "displayName"
+  | "city"
+  | "level"
+  | "goal"
+  | "sports"
+  | "availability"
+  | "bio"
+  | "photoURL"
+  | "age"
+  | "sex"
+  | "gymId"
+>;
+export type GymMemberSummary = Pick<MemberProfile, "displayName" | "gymId" | "sports">;
 export interface Gym {
   name: string;
   city: string;
   address: string;
+  description?: string;
+  hours?: string;
+  website?: string;
+  email?: string;
+  phone?: string;
   createdAt: Timestamp;
   // Optional extension for nearby-gym search. Never a user's live position.
   location?: GeoPoint;
@@ -36,7 +74,7 @@ export interface TrainingRequest {
   endsAt: Timestamp;
   timeZone: string;
   message?: string;
-  status: 'pending' | 'accepted' | 'rejected';
+  status: "pending" | "accepted" | "rejected";
   createdAt: Timestamp;
   respondedAt: Timestamp | null;
 }
@@ -55,11 +93,15 @@ export interface TrainingSession {
   startsAt: Timestamp;
   endsAt: Timestamp;
   timeZone: string;
-  status: 'planned' | 'done' | 'cancelled';
+  status: "planned" | "done" | "cancelled";
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
-export interface Chat { relationId: string; members: [string, string]; createdAt: Timestamp }
+export interface Chat {
+  relationId: string;
+  members: [string, string];
+  createdAt: Timestamp;
+}
 export interface Message {
   senderId: string;
   text: string;

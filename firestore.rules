@@ -9,40 +9,84 @@ service cloud.firestore {
       return s is string && s.size() >= min && s.size() <= max
         && (min == 0 || !s.matches('\\s*'));
     }
-    function sport(s) { return s in ['Musculation', 'Cardio', 'Fitness', 'Yoga', 'Cross-training']; }
+    function regularSports() {
+      return ['Musculation', 'Cardio', 'Fitness', 'Yoga', 'Cross-training', 'Pilates', 'Stretching'];
+    }
+    function prenatalSports() {
+      return ['Yoga prénatal', 'Pilates prénatal', 'Gym douce prénatale'];
+    }
+    function validSports(d) {
+      let options = d.get('sex', '') == 'female' ? regularSports().concat(prenatalSports()) : regularSports();
+      return d.sports is list && d.sports.size() <= options.size()
+        && d.sports.toSet().size() == d.sports.size() && d.sports.hasOnly(options);
+    }
+    function nameText(s, max) {
+      return s is string && s.size() <= max && s.matches('\\s*\\S[\\s\\S]*\\S\\s*');
+    }
+    function shareableProfile(d) {
+      return d.keys().hasOnly(['displayName', 'city', 'level', 'goal', 'sports', 'availability', 'bio', 'photoURL', 'age', 'sex', 'gymId', 'createdAt', 'updatedAt']);
+    }
     function slot(a) {
       let d = a.day;
       let s = a.start;
       let e = a.end;
       // Accessing required fields also rejects a missing key or non-map value.
-      return a.keys().hasOnly(['day', 'start', 'end'])
-        && d is int && d in [1, 2, 3, 4, 5, 6, 7]
+      return a.size() == 3
+        && d is int && d >= 1 && d <= 7
         && s is int && e is int && s >= 0 && s < e && e <= 1440;
     }
-    function slotAt(a, i) { return a.size() <= i || slot(a[i]); }
     function availability(a) {
-      // Bounded validation: up to 7 slots, all checked, including drafts.
-      return a is list && a.size() <= 7
-        && slotAt(a, 0) && slotAt(a, 1) && slotAt(a, 2) && slotAt(a, 3)
-        && slotAt(a, 4) && slotAt(a, 5) && slotAt(a, 6);
+      let n = a.size();
+      return a is list && n <= 7
+        && (n < 1 || slot(a[0])) && (n < 2 || slot(a[1]))
+        && (n < 3 || slot(a[2])) && (n < 4 || slot(a[3]))
+        && (n < 5 || slot(a[4])) && (n < 6 || slot(a[5]))
+        && (n < 7 || slot(a[6]));
     }
     function complete(d) {
-      return text(d.displayName, 2, 40) && text(d.city, 2, 60)
+      return nameText(d.displayName, 40) && nameText(d.city, 60)
         && d.level in ['beginner', 'intermediate', 'advanced']
         && text(d.goal, 1, 200) && d.sports.size() > 0 && d.availability.size() > 0;
     }
     function validProfile(d) {
       return d.keys().hasAll(['displayName', 'city', 'level', 'goal', 'sports', 'availability', 'gymId', 'createdAt', 'updatedAt'])
-        && d.keys().hasOnly(['displayName', 'city', 'level', 'goal', 'sports', 'availability', 'bio', 'gymId', 'createdAt', 'updatedAt'])
-        && text(d.displayName, 2, 40) && (d.city == '' || text(d.city, 2, 60))
-        && (d.level == null || d.level in ['beginner', 'intermediate', 'advanced'])
-        && text(d.goal, 0, 200) && text(d.get('bio', ''), 0, 280)
-        && d.sports is list && d.sports.size() <= 5
-        && d.sports.toSet().size() == d.sports.size()
-        && d.sports.hasOnly(['Musculation', 'Cardio', 'Fitness', 'Yoga', 'Cross-training'])
-        && availability(d.availability) && d.createdAt is timestamp && d.updatedAt == request.time
-        && (d.gymId == null || (d.gymId is string && complete(d)
-          && exists(/databases/$(database)/documents/gyms/$(d.gymId))));
+        && shareableProfile(d)
+        && (d.gymId == null
+          ? (nameText(d.displayName, 40) && (d.city == '' || nameText(d.city, 60))
+            && (d.level == null || d.level in ['beginner', 'intermediate', 'advanced'])
+            && text(d.goal, 0, 200))
+          : (d.gymId is string && complete(d)
+            && exists(/databases/$(database)/documents/gyms/$(d.gymId))))
+        && text(d.get('bio', ''), 0, 280)
+        && validPersonalDetails(d) && validSports(d)
+        && availability(d.availability) && d.createdAt is timestamp && d.updatedAt == request.time;
+    }
+    function validPhotoUrl(value) {
+      return value is string && (
+        (value.size() <= 2048 && value.matches('https://\\S+'))
+        || (value.size() <= 32768 && value.matches('data:image/jpeg;base64,/9j/[A-Za-z0-9+/]+={0,2}'))
+      );
+    }
+    function validPersonalDetails(d) {
+      return (!('photoURL' in d) || validPhotoUrl(d.photoURL))
+        && (!('age' in d) || (d.age is int && d.age >= 1 && d.age <= 120))
+        && (!('sex' in d) || d.sex in ['male', 'female']);
+    }
+    function samePublished(d, p) {
+      let fields = {
+        'displayName': p.displayName, 'city': p.city, 'level': p.level,
+        'goal': p.goal, 'sports': p.sports, 'availability': p.availability,
+        'bio': p.get('bio', ''), 'gymId': p.gymId
+      };
+      return p.gymId is string
+        && d.diff(fields).affectedKeys().hasOnly(['photoURL', 'age', 'sex'])
+        && d.get('photoURL', null) == p.get('photoURL', null)
+        && d.get('age', null) == p.get('age', null)
+        && d.get('sex', null) == p.get('sex', null);
+    }
+    function matchesPublished(d, p) {
+      return samePublished(d, p) && complete(d) && validPersonalDetails(d) && validSports(d)
+        && availability(d.availability) && text(d.bio, 0, 280);
     }
     function uid(s) { return s is string && s.matches('[A-Za-z0-9]+'); }
     function pair(m) {
@@ -78,16 +122,33 @@ service cloud.firestore {
       allow write: if false;
     }
     match /users/{id} {
-      allow get: if own(id) || (signedIn() && resource.data.gymId != null
+      allow get: if own(id) || (signedIn() && shareableProfile(resource.data) && resource.data.gymId != null
         && resource.data.gymId == profile(request.auth.uid).gymId);
-      allow list: if signedIn() && resource.data.gymId != null
-        && resource.data.gymId == profile(request.auth.uid).gymId;
+      allow list: if false;
       allow create: if own(id) && validProfile(request.resource.data)
         && request.resource.data.gymId == null && request.resource.data.createdAt == request.time;
       allow update: if own(id) && validProfile(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt
         && (resource.data.gymId == null || request.resource.data.gymId == resource.data.gymId);
       allow delete: if false;
+    }
+    match /memberProfilesV1/{id} {
+      allow get, list: if signedIn() && resource.data.gymId is string
+        && resource.data.gymId == profile(request.auth.uid).gymId;
+      allow create, update: if own(id) && matchesPublished(request.resource.data,
+        getAfter(/databases/$(database)/documents/users/$(id)).data);
+      allow delete: if false;
+    }
+    match /gymMemberDirectory/{id} {
+      allow get, list: if signedIn() && resource.data.gymId is string
+        && resource.data.gymId == profile(request.auth.uid).gymId;
+      allow create, update: if own(id)
+        && directoryMatches(request.resource.data, getAfter(/databases/$(database)/documents/users/$(id)).data);
+      allow delete: if false;
+      function directoryMatches(d, p) {
+        return p.gymId is string && complete(p)
+          && d == {'displayName': p.displayName, 'sports': p.sports.removeAll(prenatalSports()), 'gymId': p.gymId};
+      }
     }
     match /trainingRequests/{id} {
       allow read: if signedIn() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
@@ -101,7 +162,8 @@ service cloud.firestore {
         && request.resource.data.gymId is string
         && request.resource.data.gymId == profile(request.auth.uid).gymId
         && request.resource.data.gymId == profile(request.resource.data.receiverId).gymId
-        && sport(request.resource.data.sport)
+        && request.resource.data.sport in regularSports().concat(prenatalSports())
+        && request.resource.data.sport in profile(request.resource.data.receiverId).sports
         && request.resource.data.startsAt is timestamp && request.resource.data.endsAt is timestamp
         && request.resource.data.startsAt > request.time && request.resource.data.endsAt > request.resource.data.startsAt
         && text(request.resource.data.timeZone, 1, 100) && text(request.resource.data.get('message', ''), 0, 500)
@@ -153,6 +215,25 @@ service cloud.firestore {
         && request.resource.data.members == getAfter(/databases/$(database)/documents/relations/$(id)).data.members
         && acceptedNow(getAfter(/databases/$(database)/documents/relations/$(id)).data.sourceRequestId);
       allow update, delete: if false;
+      match /reads/{readerId} {
+        function validPosition(d) {
+          return d.keys().hasOnly(['id', 'createdAt'])
+            && text(d.id, 1, 128) && d.id.matches('[^/]+')
+            && d.createdAt is timestamp
+            && d.createdAt == get(/databases/$(database)/documents/chats/$(id)/messages/$(d.id)).data.createdAt;
+        }
+        function later(d, previous) {
+          return d.createdAt > previous.createdAt
+            || (d.createdAt == previous.createdAt && d.id > previous.id);
+        }
+        function canRead() {
+          return own(readerId) && member(get(/databases/$(database)/documents/chats/$(id)).data);
+        }
+        allow get: if canRead();
+        allow create: if canRead() && validPosition(request.resource.data);
+        allow update: if canRead() && validPosition(request.resource.data)
+          && later(request.resource.data, resource.data);
+      }
       match /messages/{messageId} {
         function access() {
           let c = get(/databases/$(database)/documents/chats/$(id)).data;
@@ -167,6 +248,12 @@ service cloud.firestore {
           && text(request.resource.data.text, 1, 1000) && request.resource.data.createdAt == request.time;
         allow update, delete: if false;
       }
+    }
+    match /messagePushDevices/{token} {
+      allow create, update: if signedIn() && text(token, 16, 200)
+        && token.matches('(ExponentPushToken|ExpoPushToken)\\[[A-Za-z0-9_-]+\\]')
+        && request.resource.data == {'uid': request.auth.uid, 'updatedAt': request.time};
+      allow delete: if own(resource.data.uid);
     }
     match /{document=**} { allow read, write: if false; }
   }

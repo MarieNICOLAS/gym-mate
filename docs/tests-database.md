@@ -1,4 +1,19 @@
-# Vérification de la base — 23 novembre 2026
+# Vérification de la base
+
+## 14 décembre 2026
+
+La dernière exécution fournie de `npm run db:test`, après mise à jour vers Firebase 13.5.0, confirme **17 réussites, 0 échec, 0 test ignoré** en 13,36 secondes. Le script s’est terminé avec le code 0. Les refus attendus par les assertions de sécurité font partie de la suite. Les deux exécutions précédentes avaient également réussi.
+
+| Groupe | Tests réussis | Contrôles |
+|---|---:|---|
+| Profils et catalogue | 7 | Photo et sept créneaux, choix des sports, salles, profil incomplet, accès et champs autorisés |
+| Demandes et séances | 5 | Reprise, refus, transaction atomique, concurrence, annulation et fin de séance |
+| Messages et droits | 4 | Accès du tiers refusé, auteur et texte, accusés privés, jetons push, clé de paire |
+| Données de démonstration | 1 | Création et réexécution du seed |
+
+Depuis cette exécution, les assertions exigent aussi le refus de lecture de l’annuaire d’une autre salle, une relation unique par partenaire et une liste vide pour le tiers. Ces modifications restent à tester sur émulateur. Cette suite ne vérifie pas le rendu mobile.
+
+## 23 novembre 2026
 
 Exécuté : `npm run db:test`, Node 24.22.1, Java 21.0.11, Firebase CLI 15.37.0,
 émulateur Firestore 1.22.0 et Auth, projet local `demo-gymmate`.
