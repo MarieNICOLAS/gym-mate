@@ -71,7 +71,7 @@ export default function LoginPage() {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.title}>Connexion</Text>
+        <Text accessibilityRole="header" style={styles.title}>Connexion</Text>
         <Text style={styles.text}>Connecte-toi à ton compte GymMate.</Text>
 
         <Text style={styles.label}>Adresse e-mail</Text>

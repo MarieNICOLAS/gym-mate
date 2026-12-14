@@ -57,7 +57,7 @@ Le seed crée les comptes et les exemples manquants. Il affiche les identifiants
 |---|---|
 | Base vide après arrêt | Redémarre Firebase, puis lance le seed. Sans export, les données personnelles de test précédentes ne sont pas restaurées. |
 | Comptes présents, connexion impossible | Vérifie projet, hôte, ports et drapeau local. Arrête Expo avec Ctrl+C puis lance `npm start -- --clear` et recharge complètement l’app. |
-| Écran périmé | Quitte puis rouvre l’onglet Demandes. Il se recharge au focus. Le chat utilise une écoute continue. |
+| Écran périmé | Appuie sur Actualiser les demandes ou rouvre l’onglet Demandes. Il se recharge au focus. Le chat utilise une écoute continue. |
 | Port occupé | `Get-NetTCPConnection -LocalPort 4000,4400,8080,9099,8180,9199 -ErrorAction SilentlyContinue`. Identifie le processus avant tout arrêt. |
 | Permission refusée | Vérifie l’UID connecté, le gymId et les participants. Conserve les règles actives. |
 

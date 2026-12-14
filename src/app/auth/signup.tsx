@@ -9,7 +9,11 @@ import {
     ScrollView,
     Text,
     TextInput,
+    StyleSheet,
+    View,
 } from "react-native";
+import { MaterialIcon } from "../../components/material-icon";
+import { passwordChecks } from "../../services/password";
 import { PasswordInput } from "../../components/password-input";
 import { palette } from "../../constants/palette";
 import { useAuth } from "../../hooks/use-auth";
@@ -27,9 +31,13 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [accountCreated, setAccountCreated] = useState(false);
   const submitting = useRef(false);
+  const checks = passwordChecks(password);
+  const passwordValid = checks.every((check) => check.met);
+  const matches = password === confirmation;
+  const disabled = loading || accountCreated || !passwordValid || !matches;
 
   async function handleSignup() {
-    if (submitting.current || accountCreated) return;
+    if (submitting.current || disabled) return;
 
     if (!name.trim() || !email.trim() || !password.trim()) {
       setMessage("Remplis tous les champs.");
@@ -40,18 +48,8 @@ export default function SignupPage() {
       setMessage("Le nom doit contenir 2 à 40 caractères.");
       return;
     }
-    if (password !== confirmation) {
-      setMessage("Les mots de passe ne correspondent pas.");
-      return;
-    }
-
     if (!email.includes("@")) {
       setMessage("L’adresse e-mail doit contenir un @.");
-      return;
-    }
-
-    if (password.length < 8) {
-      setMessage("Le mot de passe doit contenir au moins 8 caractères.");
       return;
     }
 
@@ -128,7 +126,7 @@ export default function SignupPage() {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.title}>Inscription</Text>
+        <Text accessibilityRole="header" style={styles.title}>Inscription</Text>
 
         <Text style={styles.label}>Prénom</Text>
         <TextInput
@@ -167,6 +165,24 @@ export default function SignupPage() {
           autoComplete="new-password"
         />
 
+        {!accountCreated ? (
+          <View style={form.checks}>
+            {checks.map(({ label, met }) => (
+              <View
+                key={label}
+                accessible
+                accessibilityLabel={label + (met ? ", validé" : ", à compléter")}
+                style={form.row}
+              >
+                <View style={[form.marker, met && form.valid]}>
+                  {met ? <MaterialIcon name="check" size={14} color={palette.textInverse} /> : null}
+                </View>
+                <Text style={[form.hint, met && form.success]}>{label}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         <Text style={styles.label}>Confirmer le mot de passe</Text>
         <PasswordInput
           accessibilityLabel="Confirmer le mot de passe"
@@ -177,17 +193,23 @@ export default function SignupPage() {
           autoComplete="new-password"
         />
 
+        {confirmation.length > 0 ? (
+          <Text accessibilityLiveRegion="polite" style={[form.hint, matches && form.success]}>
+            {matches ? "Les mots de passe correspondent." : "Les mots de passe sont différents."}
+          </Text>
+        ) : null}
+
         <Pressable
           accessibilityRole="button"
-          style={styles.button}
+          style={[styles.button, disabled && form.disabled]}
           onPress={handleSignup}
-          disabled={loading || accountCreated}
+          disabled={disabled}
           accessibilityState={{
-            disabled: loading || accountCreated,
+            disabled,
             busy: loading,
           }}
         >
-          <Text style={styles.buttonText}>
+          <Text style={[styles.buttonText, disabled && { color: palette.secondary }]}>
             {loading
               ? "Inscription en cours…"
               : accountCreated
@@ -214,3 +236,13 @@ export default function SignupPage() {
     </KeyboardAvoidingView>
   );
 }
+
+const form = StyleSheet.create({
+  checks: { gap: 6, marginTop: -6 },
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  marker: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: palette.muted, alignItems: "center", justifyContent: "center" },
+  valid: { borderColor: "#226746", backgroundColor: "#226746" },
+  hint: { flexShrink: 1, fontSize: 14, lineHeight: 19, color: palette.muted },
+  success: { color: "#226746" },
+  disabled: { backgroundColor: palette.surfaceAlt },
+});

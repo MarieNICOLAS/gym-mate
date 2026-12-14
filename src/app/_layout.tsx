@@ -1,8 +1,11 @@
 import { MaterialSymbols_400Regular } from "@expo-google-fonts/material-symbols/400Regular";
 import { useFonts } from "expo-font";
-import { Stack, useNavigationContainerRef, usePathname } from "expo-router";
+import { router, Stack, useNavigationContainerRef, usePathname } from "expo-router";
+import { BackHandler, Platform } from "react-native";
+import { fallbackForPath } from "../services/navigation";
 import { StatusBar } from "expo-status-bar";
 import { Fragment, useEffect, useState } from "react";
+import { AppHeader } from "../components/app-header";
 import { DashboardHeader } from "../components/dashboard-header";
 import { materialSymbolsFont } from "../components/material-icon";
 import { MessagePush } from "../components/message-push";
@@ -21,7 +24,11 @@ export default function RootLayout() {
 
 function AppNavigation() {
   const { user, loading, profile } = useAuth();
-  const isHome = usePathname() === "/dashbord/homepage";
+  const path = usePathname();
+  const showSearch = path.startsWith("/dashbord/") && path !== "/dashbord/search";
+  const ready = Boolean(profile?.gymId && isProfileComplete(profile));
+  const isAuthForm = path === "/auth/login" || path === "/auth/signup";
+  const fallback = user ? fallbackForPath(path, ready) : isAuthForm ? "/" : undefined;
   const navigation = useNavigationContainerRef();
   const [canGoBack, setCanGoBack] = useState(false);
   const [fontsLoaded, fontError] = useFonts({
@@ -39,23 +46,36 @@ function AppNavigation() {
     };
   }, [navigation]);
 
+  useEffect(() => {
+    if (!fallback || Platform.OS !== "android") return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (navigation.canGoBack()) return false;
+      router.replace(fallback);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [navigation, fallback]);
+
+  const onBack = canGoBack ? () => navigation.goBack()
+    : fallback ? () => router.replace(fallback) : undefined;
+
   if (fontError) throw fontError;
   if (loading || !fontsLoaded) return <SessionLoading />;
 
   return (
     <>
-      <StatusBar style={user ? "light" : "dark"} />
+      <StatusBar style="dark" />
       {user ? (
         <Fragment key={user.uid}>
           <MessagePush uid={user.uid} ready={Boolean(profile?.gymId)} />
           <DashboardHeader
             uid={user.uid}
-            showSearch={isHome}
-            showNotifications={Boolean(profile?.gymId && isProfileComplete(profile))}
-            onBack={canGoBack ? () => navigation.goBack() : undefined}
+            showSearch={showSearch}
+            showNotifications={ready}
+            onBack={onBack}
           />
         </Fragment>
-      ) : null}
+      ) : isAuthForm ? <AppHeader onBack={onBack} /> : null}
       <Stack
         screenOptions={{
           headerShown: !user,
@@ -66,8 +86,8 @@ function AppNavigation() {
         }}
       >
         <Stack.Protected guard={!user}>
-          <Stack.Screen name="index" options={{ title: "GymMate" }} />
-          <Stack.Screen name="auth/login" options={{ title: "Connexion" }} />
+          <Stack.Screen name="index" options={{ title: "GymMate", headerShown: false }} />
+          <Stack.Screen name="auth/login" options={{ title: "Connexion", headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!!user}>
           <Stack.Screen name="dashbord" />
@@ -75,7 +95,7 @@ function AppNavigation() {
           <Stack.Screen name="choose-gym" options={{ title: "Choisir une salle" }} />
           <Stack.Screen name="gym/[gymId]" options={{ title: "Salle de sport" }} />
         </Stack.Protected>
-        <Stack.Screen name="auth/signup" options={{ title: "Inscription" }} />
+        <Stack.Screen name="auth/signup" options={{ title: "Inscription", headerShown: false }} />
       </Stack>
     </>
   );

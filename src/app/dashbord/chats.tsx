@@ -50,7 +50,10 @@ export default function ChatsPage() {
         </>
       }
       ListEmptyComponent={!loading && !error ? (
-        <Text style={styles.text}>Aucune conversation pour le moment.</Text>
+        <View style={page.section}>
+          <Text style={styles.text}>La conversation s’ouvre après la première demande acceptée.</Text>
+          <Link style={styles.link} href="/dashbord/gyms">Trouver un partenaire</Link>
+        </View>
       ) : null}
       renderItem={({ item: { chat, partner, latest, unread } }) => {
         const name = partner?.displayName || "Sportif";

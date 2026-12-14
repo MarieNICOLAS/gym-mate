@@ -1,5 +1,11 @@
 # Vérification de la base
 
+## Sprint 2 du 14 décembre 2026
+
+La suite compte désormais 18 scénarios. Après un premier refus, les listes de relations et de chats doivent rester vides. Un tiers de la même salle doit pouvoir lire le profil tout en étant exclu de la relation, du chat et des messages en lecture comme en écriture. Le compte extérieur à la salle reste testé séparément.
+
+Syntaxe vérifiée. Le hub des émulateurs a dépassé 60 secondes sur 127.0.0.1, port 4401. Aucun scénario de cette exécution n’a démarré. Relancer `npm run db:test` en local avec Java 21. Les résultats ci-dessous concernent la version antérieure.
+
 ## 14 décembre 2026
 
 La dernière exécution fournie de `npm run db:test`, après mise à jour vers Firebase 13.5.0, confirme **17 réussites, 0 échec, 0 test ignoré** en 13,36 secondes. Le script s’est terminé avec le code 0. Les refus attendus par les assertions de sécurité font partie de la suite. Les deux exécutions précédentes avaient également réussi.

@@ -19,6 +19,7 @@ import { useAuth } from "../../../hooks/use-auth";
 import { useInbox } from "../../../hooks/use-inbox";
 import { createDatabaseService } from "../../../services/database";
 import { db } from "../../../services/firebase";
+import { chatLoadError, isOwnChatId } from "../../../services/navigation";
 import { styles } from "../../../styles/common";
 import { dashboardStyles as page } from "../../../styles/dashboard";
 import type { Message, WithId } from "../../../types/database";
@@ -78,23 +79,32 @@ function Conversation({ uid, chatId }: { uid: string; chatId: string }) {
       setMessages([]);
       setLoading(true);
       setError("");
+      if (!isOwnChatId(chatId, uid)) {
+        setError("Lien de conversation invalide pour ce compte.");
+        setLoading(false);
+        return () => { active = false; };
+      }
       const service = createDatabaseService(db, uid);
       void service
         .getChat(chatId)
         .then(async (chat) => {
-          if (
-            !chat ||
-            chat.relationId !== chatId ||
-            !chat.members.includes(uid)
-          )
-            throw new Error("Conversation inaccessible");
+          if (!active) return;
+          if (!chat || chat.relationId !== chatId || !chat.members.includes(uid)) {
+            setError(chatLoadError({ code: chat ? "permission-denied" : "not-found" }));
+            setLoading(false);
+            return;
+          }
           const relation = await service.getRelation(chatId);
+          if (!active) return;
           if (
             !relation ||
             !relation.members.includes(uid) ||
             relation.members.join("__") !== chat.members.join("__")
-          )
-            throw new Error("Relation inaccessible");
+          ) {
+            setError(chatLoadError({ code: "permission-denied" }));
+            setLoading(false);
+            return;
+          }
           if (active)
             stop = service.subscribeMessages(
               chatId,
@@ -104,19 +114,19 @@ function Conversation({ uid, chatId }: { uid: string; chatId: string }) {
                   setLoading(false);
                 }
               },
-              () => {
+              (error) => {
                 if (active) {
                   setMessages([]);
                   setLoading(false);
-                  setError("Messages indisponibles. Réessaie.");
+                  setError(chatLoadError(error));
                 }
               },
             );
         })
-        .catch(() => {
+        .catch((error) => {
           if (active) {
             setLoading(false);
-            setError("Conversation inaccessible ou indisponible.");
+            setError(chatLoadError(error));
           }
         });
       return () => {

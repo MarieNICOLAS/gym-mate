@@ -1,5 +1,41 @@
 # Suivi GymMate
 
+## 14 décembre 2026 — Accueil et inscription
+
+- Accueil centré et défilable, sous-titre en italique, bandeau de bienvenue et pied de page. Fond rose pâle et bandeau lavande avec logo transparent.
+- Connexion et inscription partagent le chevron de retour du tableau de bord. Une ouverture directe sans historique renvoie à l’accueil.
+- L’inscription vérifie à la saisie huit caractères minimum, une majuscule, une minuscule, un chiffre et un signe de ponctuation ou symbole. La confirmation doit correspondre. Ces contrôles sont locaux au formulaire. La configuration Firebase et la connexion des comptes existants restent inchangées.
+- 20 tests unitaires réussis, TypeScript et ESLint validés. Sur téléphone, contrôler le défilement avec clavier ouvert, la disparition des coches à la suppression et le retour depuis une ouverture directe.
+
+## 14 décembre 2026 — Recherche et affichage mobile
+
+- La loupe ouvre Recherche. La salle et la date restent accessibles partout. Le nom du partenaire et le sport concernent la salle du compte.
+- Les cartes sont repliées par défaut. Le chevron affiche les détails et le lien de profil. En affichage vertical, les sections prennent la hauteur de leur contenu.
+- Pour une autre salle, les suggestions d’une heure utilisent les horaires du catalogue à l’heure de Paris. Elles ne garantissent ni place, ni cours, ni accès. Aucune séance privée ni liste de membres de la salle visitée n’est chargée. Les horaires non reconnus ne génèrent aucune suggestion.
+- Logos intégrés au bandeau, à l’accueil, aux formulaires, au chargement, au démarrage et aux icônes de l’application.
+- 18 tests unitaires réussis, dont quatre sur les créneaux. Exports web et Android réussis. Les tests Firebase sont une suite distincte.
+- À vérifier sur téléphone à 320 et 390 points puis avec du texte agrandi. Déplier deux cartes, changer de salle, consulter les suggestions et fermer la fenêtre des partenaires. Contrôler les icônes et le démarrage dans une nouvelle compilation native.
+
+## 14 décembre 2026 — Sprint 2, recette à terminer
+
+Cartes de sportifs partagées entre Découvrir et Ma salle, navigation à cinq onglets, actualisation des demandes, raccourcis après acceptation, retours sans historique et gestion des liens inconnus. Les listes vides donnent accès à une action adaptée.
+
+**Contrôles réussis** — 14 tests unitaires, TypeScript, ESLint sans avertissement, exports Expo web et Android. Le hub Firebase a expiré avant les 18 tests de règles. Aucun essai interactif sur téléphone dans cette exécution.
+
+### Recette à réaliser et à illustrer
+
+| Étape | Résultat attendu |
+|---|---|
+| A et B dans la même salle, C ailleurs | A voit B avec ses disponibilités, sans voir son propre profil ni C. Explorer une autre salle masque les sportifs. |
+| Filtre sans résultat, puis effacement | La liste réapparaît. Une salle sans autre inscrit propose une actualisation. |
+| A propose, B refuse | La demande apparaît dans les deux listes. Un premier refus ne crée ni chat ni relation. |
+| A propose à nouveau, B accepte | Chacun ouvre la même conversation depuis Demandes. La séance est visible dans Séances. |
+| A envoie un message, B répond et C ouvre le lien | A et B reçoivent les messages en direct. C ne voit aucun contenu. |
+| Lien direct, flèche, retour Android et URL inconnue | Retour à la liste sans historique, sinon à la page précédente. Une URL inconnue propose l’accueil. |
+| Téléphone avec clavier ouvert et texte agrandi | Le formulaire et le chat restent utilisables. Les cartes restent lisibles. |
+
+Archiver les captures et la sortie de `npm run db:test` avec les résultats observés.
+
 ## 14 décembre 2026 · Découverte et relations
 
 - Le catalogue des salles reste public pour les membres connectés. Seule la salle choisie donne accès aux sportifs. Les règles contrôlent également les lectures directes et les listes de l’annuaire abrégé.

@@ -1,5 +1,6 @@
 import { useRefreshOnFocus, useScreenTime } from "../../hooks/use-refresh-on-focus";
 import {
+    Link,
     router,
     useLocalSearchParams,
 } from "expo-router";
@@ -13,7 +14,7 @@ import {
 } from "react-native";
 import { ProfileAvatar } from "../../components/profile-avatar";
 import { useAuth } from "../../hooks/use-auth";
-import { createDatabaseService } from "../../services/database";
+import { createDatabaseService, pairFor } from "../../services/database";
 import { db } from "../../services/firebase";
 import { styles } from "../../styles/common";
 import { dashboardStyles as page } from "../../styles/dashboard";
@@ -153,13 +154,21 @@ export default function RequestsPage() {
             key={value}
             accessibilityRole="radio"
             accessibilityState={{ checked: direction === value }}
-            onPress={() => router.setParams({ direction: value })}
+            onPress={() => {
+              setMessage("");
+              router.setParams({ direction: value });
+            }}
             style={[styles.button, direction !== value && styles.buttonOutline]}
           >
             <Text style={styles.buttonText}>{label}</Text>
           </Pressable>
         ))}
       </View>
+      {current && !current.loading && !current.error ? (
+        <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => setAttempt((value) => value + 1)}>
+          <Text style={styles.link}>Actualiser les demandes</Text>
+        </Pressable>
+      ) : null}
       {message ? (
         <Text accessibilityLiveRegion="polite" style={styles.text}>
           {message}
@@ -179,9 +188,12 @@ export default function RequestsPage() {
         </>
       ) : null}
       {current && !current.loading && !current.error && rows.length === 0 ? (
-        <Text style={styles.text}>
-          Aucune demande {direction === "received" ? "reçue" : "envoyée"}.
-        </Text>
+        <View style={page.section}>
+          <Text style={styles.text}>
+            Aucune demande {direction === "received" ? "reçue" : "envoyée"}.
+          </Text>
+          <Link href="/dashbord/gyms" style={styles.link}>Trouver un partenaire</Link>
+        </View>
       ) : null}
       {rows.map((request) => (
         <View key={request.id} style={[page.card, { borderRadius: 6 }]}>
@@ -201,6 +213,15 @@ export default function RequestsPage() {
           </Text>
           {request.message ? (
             <Text style={styles.text}>{request.message}</Text>
+          ) : null}
+          {request.status === "accepted" ? (
+            <View style={page.section}>
+              <Link href={{
+                pathname: "/dashbord/chat/[chatId]",
+                params: { chatId: pairFor(request.senderId, request.receiverId).id },
+              }} style={styles.link}>Ouvrir la conversation</Link>
+              <Link href="/dashbord/sessions" style={styles.link}>Mes séances</Link>
+            </View>
           ) : null}
           {direction === "received" && request.status === "pending" ? (
             <View style={{ gap: 8 }}>

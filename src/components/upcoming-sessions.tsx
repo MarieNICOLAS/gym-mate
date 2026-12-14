@@ -17,7 +17,7 @@ export function UpcomingSessions({ gyms, upcoming, status, onRetry, stacked }: {
   const [expanded, setExpanded] = useState(true);
 
   return (
-    <View style={[page.card, home.column, home.overviewCard, stacked && home.stackedColumn]}>
+    <View style={[page.card, home.overviewCard, stacked ? home.stackedColumn : home.column]}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded }}

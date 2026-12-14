@@ -3,9 +3,23 @@ import { test } from "node:test";
 import {
     MAX_PROFILE_PHOTO_LENGTH,
     availableSports,
+    formatAvailability,
     isProfileComplete,
     validateProfile,
 } from "../src/services/profile-validation.ts";
+
+test("cartes : créneaux triés sans mutation, minuit et fin de journée", () => {
+  const slots = [
+    { day: 7, start: 1305, end: 1440 },
+    { day: 1, start: 540, end: 605 },
+    { day: 1, start: 0, end: 45 },
+  ];
+  assert.deepEqual(formatAvailability(slots), [
+    "Lundi · 00:00 – 00:45", "Lundi · 09:00 – 10:05", "Dimanche · 21:45 – 24:00",
+  ]);
+  assert.equal(slots[0].day, 7);
+  assert.deepEqual(formatAvailability([]), []);
+});
 
 const profile = () => ({
   displayName: "Lina",

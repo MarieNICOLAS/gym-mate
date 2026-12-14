@@ -44,6 +44,9 @@ Les profils, la découverte, les demandes, les séances et les conversations son
 Après connexion ou inscription, l’application charge le profil Firestore. Un profil
 absent ou incomplet ouvre sa complétion, puis le choix d'une salle ; une fois la salle
 choisie, l'accueil affiche les prochaines séances et les salles avec leurs filtres.
+Les cinq onglets sont **Découvrir**, **Demandes**, **Séances**, **Messages** et **Profil**.
+Dans Découvrir, **Ma salle et ses sportifs** ouvre la liste complète. Le chevron de chaque carte révèle les sports, l’objectif, les disponibilités et le lien du profil. La loupe ouvre la recherche par salle, ville, partenaire, sport et date. Dans les autres salles, les créneaux indicatifs sont calculés à partir des horaires d’ouverture.
+Dans Demandes, passe de **Reçues** à **Envoyées** et utilise **Actualiser les demandes** pour relire les données. Une demande acceptée donne accès au chat et aux séances.
 L'onglet « Profil » affiche les données sportives et les informations du compte.
 Les notifications de demandes et la déconnexion sont accessibles dans le header.
 La découverte conserve le catalogue des salles. Seuls les sportifs de sa propre salle sont visibles.

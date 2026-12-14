@@ -9,9 +9,9 @@ import { InboxProvider, useInbox } from "../../hooks/use-inbox";
 import { isProfileComplete } from "../../services/profile-validation";
 
 const tabs = [
-  { name: "homepage", title: "Accueil", icon: "home" },
-  { name: "sessions", title: "Calendrier", icon: "calendar_month" },
-  { name: "gyms", title: "Salles", icon: "location_on" },
+  { name: "homepage", title: "Découvrir", icon: "home" },
+  { name: "requests", title: "Demandes", icon: "notifications" },
+  { name: "sessions", title: "Séances", icon: "calendar_month" },
   { name: "chats", title: "Messages", icon: "sms" },
   { name: "profile", title: "Profil", icon: "person" },
 ] as const satisfies readonly {
@@ -68,7 +68,8 @@ function DashboardTabs() {
           }}
         />
       ))}
-      <Tabs.Screen name="requests" options={{ href: null, title: "Demandes" }} />
+      <Tabs.Screen name="search" options={{ href: null, title: "Recherche" }} />
+      <Tabs.Screen name="gyms" options={{ href: null, title: "Ma salle" }} />
       <Tabs.Screen name="relations" options={{ href: null, title: "Mes relations" }} />
       <Tabs.Screen
         name="chat/[chatId]"

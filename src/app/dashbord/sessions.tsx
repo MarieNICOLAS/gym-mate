@@ -1,3 +1,4 @@
+import { Link } from "expo-router";
 import { useRefreshOnFocus, useScreenTime } from "../../hooks/use-refresh-on-focus";
 import { useCallback, useRef, useState } from "react";
 import {
@@ -165,9 +166,14 @@ export default function SessionsPage() {
       !current.loading &&
       !current.error &&
       sessions.length === 0 ? (
-        <Text style={styles.text}>
-          Aucune séance {view === "upcoming" ? "à venir" : "dans l’historique"}.
-        </Text>
+        <View style={page.section}>
+          <Text style={styles.text}>
+            Aucune séance {view === "upcoming" ? "à venir" : "dans l’historique"}.
+          </Text>
+          {view === "upcoming" ? (
+            <Link href="/dashbord/gyms" style={styles.link}>Proposer une séance à un sportif</Link>
+          ) : null}
+        </View>
       ) : null}
       {sessions.map((session) => (
         <View key={session.id} style={[page.card, { borderRadius: 6 }]}>

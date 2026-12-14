@@ -51,7 +51,7 @@
     "setup": "npm install && npm run check && npm run lint",
     "lint": "eslint src scripts tests functions/index.js",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --experimental-strip-types --test tests/profile.test.mjs tests/firebase-config.test.mjs",
+    "test:unit": "node --experimental-strip-types --test tests/profile.test.mjs tests/firebase-config.test.mjs tests/navigation.test.mjs tests/gym-slots.test.mjs tests/password.test.mjs",
     "check": "npm run test:unit && npm run typecheck",
     "db:emulators": "firebase emulators:start --project demo-gymmate --only auth,firestore",
     "db:seed": "node scripts/seed.mjs",

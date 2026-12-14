@@ -50,6 +50,14 @@ export function validSlot(slot: Availability): boolean {
   );
 }
 
+export function formatAvailability(slots: readonly Availability[]): string[] {
+  const time = (minutes: number) =>
+    [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, "0")).join(":");
+  return slots.filter(validSlot)
+    .sort((a, b) => a.day - b.day || a.start - b.start)
+    .map(({ day, start, end }) => `${DAYS[day - 1]} · ${time(start)} – ${time(end)}`);
+}
+
 export function validateProfile(values: ProfileValues): ProfileErrors {
   const errors: ProfileErrors = {};
   const name = values.displayName.trim();

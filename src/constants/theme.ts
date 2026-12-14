@@ -4,13 +4,14 @@
  */
 
 import '@/global.css';
+import { palette } from './palette';
 
 import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
     text: '#3A2D34',
-    background: '#E6EFF7',
+    background: palette.background,
     backgroundElement: '#FFFFFF',
     backgroundSelected: '#BEAEDB',
     textSecondary: '#75619D',

@@ -37,16 +37,21 @@ flowchart TD
 | `/profile-edit` | Première connexion ou Profil | Validation, photo et sauvegarde |
 | `/choose-gym` | Profil complet sans salle | Recherche par nom ou ville, choix unique |
 | `/gym/[gymId]` | Détails d’une salle | Relit la salle indiquée |
-| `/dashbord/homepage` | Accueil | Salles, partenaires, filtres, séances |
-| `/dashbord/gyms` | Salles | `getGym` et `listGymMembers` de la salle du compte |
+| `/dashbord/homepage` | Découvrir | Salles, partenaires, filtres, séances |
+| `/dashbord/search` | Loupe du bandeau | Recherche par salle ou ville, date et, dans sa salle, partenaire et sport |
+| `/dashbord/gyms` | Découvrir → Ma salle et ses sportifs | `getGym` et `listGymMembers` de la salle du compte |
 | `/dashbord/member/[userId]` | Carte de sa salle | Profil et formulaire de proposition sur le même écran |
-| `/dashbord/requests` | Cloche ou Messages → Invitations | `direction=received` ou `sent`, décision du destinataire |
-| `/dashbord/sessions` | Calendrier | Séances à venir, historique et changement de statut |
+| `/dashbord/requests` | Demandes, cloche ou Messages → Invitations | `direction=received` ou `sent`, décision du destinataire |
+| `/dashbord/sessions` | Séances | Séances à venir, historique et changement de statut |
 | `/dashbord/chats` | Messages | Conversations et indicateur de non-lu |
 | `/dashbord/relations` | Profil ou Messages → Mes relations | Partenaires acceptés, profil, nouvelle proposition et chat |
-| `/dashbord/chat/[chatId]` | Ligne de conversation | Vérification de la paire puis écoute des messages |
+| `/dashbord/chat/[chatId]` | Messages, demande acceptée ou relation | Vérification de la paire puis écoute des messages |
 | `/dashbord/profile` | Profil | Profil du compte et modification |
 | `/dashbord/dashboard` | Ancienne route | Redirection vers homepage |
+
+Les cinq onglets sont Découvrir, Demandes, Séances, Messages et Profil. Les deux listes de sportifs réutilisent `MemberCard`. La carte appelle `formatAvailability` et ouvre la fiche par identifiant. Une demande acceptée utilise `pairFor` pour retrouver le chat existant dans les deux sens de la relation.
+
+Le bouton du bandeau et le retour Android privilégient l’historique. Sans historique, `fallbackForPath` renvoie une conversation vers Messages, une fiche de sportif vers Ma salle et les autres onglets vers Découvrir. Une adresse inconnue affiche un lien vers l’accueil. Les contrôles de lien dans `isOwnChatId` complètent la vérification du chat et de la relation côté service.
 
 `Link` ouvre une destination, `router.replace` remplace l’entrée courante et `Redirect` redirige pendant le rendu. Le bandeau consulte `canGoBack`. Les onglets conservent l’historique avec `fullHistory`. Les routes déclarées avec `href: null` restent navigables mais n’ont pas de bouton en bas. La protection des données revient aux règles Firestore.
 
@@ -74,7 +79,7 @@ sequenceDiagram
   end
 ```
 
-1. **Découverte.** `homepage.tsx` appelle `listGyms` et `listSessions` au focus. Pour sa propre salle, `listGymMembers` filtre `memberProfilesV1` par gymId puis retire le compte courant. Pour une autre salle, l’accueil montre les détails de la salle et propose un retour à la sienne sans charger de membres. Les règles limitent aussi la lecture de l’annuaire à sa propre salle.
+1. **Découverte.** `discovery-screen.tsx` appelle `listGyms` et `listSessions` au focus. Pour sa propre salle, `listGymMembers` filtre `memberProfilesV1` par gymId puis retire le compte courant. Pour une autre salle, l’accueil montre les détails de la salle et propose un retour à la sienne sans charger de membres. Les règles limitent aussi la lecture de l’annuaire à sa propre salle.
 2. **Proposition.** `member/[userId].tsx` valide date et heures locales, convertit en Timestamp, conserve un ID dans une ref puis appelle `sendRequest` (lignes 204 et suivantes). Le document `trainingRequests/{requestId}` naît en `pending`. Si la confirmation est perdue, le service relit le document et compare son contenu avant de conclure à un succès.
 3. **Réponse.** `requests.tsx` charge les listes reçues et envoyées au focus, puis les profils. `respond` empêche une double soumission et appelle `respondToRequest` (ligne 270). Après succès, la liste est rechargée. Pour discuter, ouvrir Messages.
 4. **Transaction.** Le service relit la demande et vérifie le destinataire. Un refus met à jour le statut et la date de réponse. Pour accepter, `pairFor` trie les UID et les joint avec `__`. Si la relation manque, la transaction crée `relations/{pairId}` et `chats/{pairId}`. Elle crée `trainingSessions/{requestId}` et passe la demande à `accepted`. Les règles contrôlent l’état final avec `getAfter`. Une reprise avec la même décision vérifie les documents existants.

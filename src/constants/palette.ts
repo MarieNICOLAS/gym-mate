@@ -8,7 +8,8 @@ export const brand = {
 } as const;
 
 export const palette = {
-  background: brand.brightGray,
+  background: "#FFF9FB",
+  header: "#EFE8FA",
   surface: "#FFFFFF",
   surfaceAlt: brand.wisteria,
 

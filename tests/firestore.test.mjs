@@ -377,6 +377,8 @@ test("refus : destinataire uniquement, aucune relation créée", async () => {
     }),
   );
   await service("Bob").respondToRequest("r", "rejected");
+  assert.deepEqual(await service("Alice").listRelations(), []);
+  assert.deepEqual(await service("Bob").listChats(), []);
   assert.equal(
     await service("Bob").respondToRequest("r", "rejected"),
     "already-processed",
@@ -494,6 +496,23 @@ test("séance : annulation conserve le chat, done seulement après la fin", asyn
   await assertSucceeds(service("Bob").changeSessionStatus("r2", "done"));
   await assertFails(deleteDoc(doc(dbFor("Alice"), "relations", pair)));
 });
+test("un tiers de la même salle peut consulter le profil mais pas la conversation", async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users/Dave"), profile());
+  });
+  const third = service("Dave");
+  await assertSucceeds(third.getProfile("Bob"));
+  await service("Alice").sendRequest("r", input());
+  await service("Bob").respondToRequest("r", "accepted");
+  await service("Alice").sendMessage(pair, "m", "Bonjour");
+  assert.deepEqual(await third.listChats(), []);
+  assert.deepEqual(await third.listRelations(), []);
+  await assertFails(third.getChat(pair));
+  await assertFails(third.getRelation(pair));
+  await assertFails(getDocs(collection(dbFor("Dave"), "chats", pair, "messages")));
+  await assertFails(third.sendMessage(pair, "other", "Intrusion"));
+});
+
 test("messages : relation requise, auteur réel, immutabilité, tiers et texte vide refusés", async () => {
   await assertFails(
     service("Alice").sendMessage(pair, "m", "Avant acceptation"),
