@@ -31,3 +31,13 @@ export function chatLoadError(error: unknown) {
       return "Conversation indisponible. Réessaie.";
   }
 }
+
+export function notificationChat(
+  data: Record<string, unknown> | undefined | null,
+  uid: string,
+  currentPath: string,
+) {
+  const id = data?.chatId;
+  if (data?.uid !== uid || typeof id !== "string" || !isOwnChatId(id, uid)) return null;
+  return currentPath === "/dashbord/chat/" + id ? null : id;
+}

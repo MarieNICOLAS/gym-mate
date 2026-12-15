@@ -158,7 +158,14 @@ function Conversation({ uid, chatId }: { uid: string; chatId: string }) {
       pending.current = null;
       setDraft("");
       setLocked(false);
-    } catch {
+    } catch (failure) {
+      if (failure && typeof failure === "object" && "code" in failure && failure.code === "permission-denied") {
+        pending.current = null;
+        setLocked(false);
+        setMessages([]);
+        setError(chatLoadError(failure));
+        return;
+      }
       setSendError("Envoi non confirmé. Réessaie avec le même message.");
     } finally {
       submitting.current = false;

@@ -1,5 +1,9 @@
 # Suivi GymMate
 
+## 14 décembre 2026 — Sprint 3, validation partielle
+
+La [revue du parcours](sprint-3.md) détaille les corrections, les choix et les vérifications restantes. Les 27 tests unitaires, TypeScript, ESLint et les exports Android et web ont réussi. Les 22 scénarios Firebase et les notifications sur téléphone restent à valider. Aucun déploiement effectué.
+
 ## 14 décembre 2026 — Accueil et inscription
 
 - Accueil centré et défilable, sous-titre en italique, bandeau de bienvenue et pied de page. Fond rose pâle et bandeau lavande avec logo transparent.

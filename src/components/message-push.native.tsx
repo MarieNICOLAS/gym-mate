@@ -1,3 +1,4 @@
+import { notificationChat } from "../services/navigation";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import type { DevicePushToken } from "expo-notifications";
 import { router, usePathname } from "expo-router";
@@ -26,7 +27,7 @@ export function MessagePush({ uid, ready }: { uid: string; ready: boolean }) {
       notifications.setNotificationHandler({
         handleNotification: async ({ request }) => {
           const data = request.content.data;
-          const show = data?.uid === uid && currentPath.current !== `/dashbord/chat/${data.chatId}`;
+          const show = notificationChat(data, uid, currentPath.current) !== null;
           return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
         },
       });
@@ -61,10 +62,8 @@ export function MessagePush({ uid, ready }: { uid: string; ready: boolean }) {
       function open(response: NonNullable<ReturnType<typeof notifications.getLastNotificationResponse>>) {
         if (!active) return;
         notifications.clearLastNotificationResponse();
-        const { uid: recipient, chatId } = response.notification.request.content.data ?? {};
-        if (recipient === uid && typeof chatId === "string"
-            && /^[A-Za-z0-9]+__[A-Za-z0-9]+$/.test(chatId)
-            && currentPath.current !== `/dashbord/chat/${chatId}`) {
+        const chatId = notificationChat(response.notification.request.content.data, uid, currentPath.current);
+        if (chatId) {
           router.push({ pathname: "/dashbord/chat/[chatId]", params: { chatId } });
         }
       }

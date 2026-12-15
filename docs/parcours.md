@@ -61,9 +61,9 @@ Les méthodes ci-dessous viennent de `createDatabaseService(db, uid)` dans `src/
 
 ```mermaid
 sequenceDiagram
-  participant A as Sami
+  participant A as Pierre
   participant F as Firestore
-  participant B as Jade
+  participant B as Jeanne
   A->>F: sendRequest avec ID stable
   F-->>B: listRequests au focus
   alt Refus
@@ -80,16 +80,16 @@ sequenceDiagram
 ```
 
 1. **Découverte.** `discovery-screen.tsx` appelle `listGyms` et `listSessions` au focus. Pour sa propre salle, `listGymMembers` filtre `memberProfilesV1` par gymId puis retire le compte courant. Pour une autre salle, l’accueil montre les détails de la salle et propose un retour à la sienne sans charger de membres. Les règles limitent aussi la lecture de l’annuaire à sa propre salle.
-2. **Proposition.** `member/[userId].tsx` valide date et heures locales, convertit en Timestamp, conserve un ID dans une ref puis appelle `sendRequest` (lignes 204 et suivantes). Le document `trainingRequests/{requestId}` naît en `pending`. Si la confirmation est perdue, le service relit le document et compare son contenu avant de conclure à un succès.
-3. **Réponse.** `requests.tsx` charge les listes reçues et envoyées au focus, puis les profils. `respond` empêche une double soumission et appelle `respondToRequest` (ligne 270). Après succès, la liste est rechargée. Pour discuter, ouvrir Messages.
-4. **Transaction.** Le service relit la demande et vérifie le destinataire. Un refus met à jour le statut et la date de réponse. Pour accepter, `pairFor` trie les UID et les joint avec `__`. Si la relation manque, la transaction crée `relations/{pairId}` et `chats/{pairId}`. Elle crée `trainingSessions/{requestId}` et passe la demande à `accepted`. Les règles contrôlent l’état final avec `getAfter`. Une reprise avec la même décision vérifie les documents existants.
-5. **Calendrier.** `listSessions` sélectionne les séances qui contiennent l’UID et les trie par début. `changeSessionStatus` permet une annulation ou une clôture après la fin. Le chat reste disponible.
+2. **Proposition.** `member/[userId].tsx` valide date et heures locales, convertit en Timestamp, conserve un ID dans une ref puis appelle `sendRequest`. Le service vérifie le calendrier de l’expéditeur et les propositions inverses. Le document `trainingRequests/{requestId}` naît en `pending`. Si la confirmation est perdue, le service relit le document et compare son contenu avant de conclure à un succès.
+3. **Réponse.** `requests.tsx` charge les listes reçues et envoyées au focus, puis les profils. `respond` empêche une double soumission et appelle `respondToRequest`. Après succès, la liste est rechargée. Le statut Expirée est calculé à partir du début demandé. Les deux compteurs cessent de compter la demande même sans nouvelle écriture. Une acceptation donne accès au chat.
+4. **Transaction.** Le service relit la demande et vérifie le destinataire. Un refus met à jour le statut et la date de réponse. Pour accepter, le service contrôle le calendrier du destinataire. Ensuite, `pairFor` trie les UID et les joint avec `__`. Si la relation manque, la transaction crée `relations/{pairId}` et `chats/{pairId}`. Elle crée `trainingSessions/{requestId}` et passe la demande à `accepted`. Les règles contrôlent l’état final avec `getAfter`. Une reprise avec la même décision vérifie les documents existants.
+5. **Calendrier.** `listSessions` sélectionne les séances qui contiennent l’UID et les trie par début. `changeSessionStatus` autorise l’annulation avant la fin et la clôture à partir de la fin. Le chat reste disponible.
 6. **Messages.** `use-inbox.tsx` observe les chats et les informations de chaque conversation. Le fil ouvert relit le chat et la relation puis s’abonne aux 50 derniers messages, remis en ordre chronologique. `sendMessage` valide 1 à 1 000 caractères, écrit avec un ID stable et une date serveur. La sortie du fil arrête son écoute. Les abonnements de la boîte de réception restent actifs tant que les onglets sont montés.
 
 ## 4. Trois réponses pour l’oral
 
-**Pourquoi deux identifiants ?** Une paire de personnes peut prévoir plusieurs séances. Deux demandes acceptées entre Sami et Jade donnent une relation, un chat et deux séances. La clé de paire est indépendante du sens de la demande.
+**Pourquoi deux identifiants ?** Une paire de personnes peut prévoir plusieurs séances. Deux demandes acceptées entre Pierre et Jeanne donnent une relation, un chat et deux séances. La clé de paire est indépendante du sens de la demande.
 
 **Pourquoi une transaction ?** Une acceptation sans séance laisserait le calendrier incohérent. La transaction regroupe les écritures et les règles vérifient leurs liens avant validation. Un refus ultérieur conserve les droits déjà acquis.
 
-**Que se passe-t-il si Nora connaît le chatId ?** Le lien permet de demander une lecture. Les règles exigent que son UID figure dans le chat et la relation correspondante pour accéder aux messages. Pour le prouver, montrer les refus de lecture et d’écriture du test du tiers, puis l’écran inaccessible.
+**Que se passe-t-il si Claire connaît le chatId ?** Le lien permet de demander une lecture. Les règles exigent que son UID figure dans le chat et la relation correspondante pour accéder aux messages. Pour le prouver, montrer les refus de lecture et d’écriture du test du tiers, puis l’écran inaccessible.

@@ -1,3 +1,4 @@
+import { demoMembers, needsRename } from "./demo-members.mjs";
 import { applicationDefault, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import {
@@ -13,6 +14,8 @@ import { gyms } from "./gym-catalog.mjs";
 const args = process.argv.slice(2);
 const remote = args.includes("--remote");
 const gymsOnly = args.includes("--gyms-only");
+const membersOnly = args.includes("--members-only");
+if (membersOnly && (remote || gymsOnly)) throw new Error("Cette opération est réservée aux profils locaux.");
 const projectId = remote ? process.env.GCLOUD_PROJECT : "demo-gymmate";
 if (remote && (!projectId || process.env.SEED_CONFIRM_PROJECT !== projectId)) {
   throw new Error(
@@ -95,50 +98,43 @@ function geohash(lat, lng, precision = 9) {
   }
   return output;
 }
-for (const [id, { coordinates, ...details }] of Object.entries(gyms)) {
-  const ref = db.doc(`gyms/${id}`);
-  const [lat, lng] = coordinates ?? [];
-  const position = coordinates
-    ? { location: new GeoPoint(lat, lng), geohash: geohash(lat, lng) }
-    : {};
-  await db.runTransaction(async (tx) => {
-    const snapshot = await tx.get(ref);
-    const current = snapshot.data();
-    if (!snapshot.exists) {
-      tx.create(ref, { ...details, ...position, createdAt: serverDate() });
-    } else if (
-      !remote && /^Adresse fictive de démonstration [—-] /.test(current.address ?? "")
-    ) {
-      tx.update(ref, { ...details, ...position });
-    } else if (!remote && current.address === details.address && current.website === details.website) {
-      const additions = Object.fromEntries(
-        Object.entries({ ...details, ...position }).filter(([field]) => current[field] == null),
-      );
-      if (Object.keys(additions).length) tx.update(ref, additions);
-    }
-  });
+if (!membersOnly) await seedGyms();
+async function seedGyms() {
+  for (const [id, { coordinates, ...details }] of Object.entries(gyms)) {
+    const ref = db.doc(`gyms/${id}`);
+    const [lat, lng] = coordinates ?? [];
+    const position = coordinates
+      ? { location: new GeoPoint(lat, lng), geohash: geohash(lat, lng) }
+      : {};
+    await db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      const current = snapshot.data();
+      if (!snapshot.exists) {
+        tx.create(ref, { ...details, ...position, createdAt: serverDate() });
+      } else if (
+        !remote && /^Adresse fictive de démonstration [—-] /.test(current.address ?? "")
+      ) {
+        tx.update(ref, { ...details, ...position });
+      } else if (!remote && current.address === details.address && current.website === details.website) {
+        const additions = Object.fromEntries(
+          Object.entries({ ...details, ...position }).filter(([field]) => current[field] == null),
+        );
+        if (Object.keys(additions).length) tx.update(ref, additions);
+      }
+    });
+  }
 }
+
 if (!gymsOnly) {
   const password = remote ? process.env.SEED_PASSWORD : "GymMateDemo2026!";
   if (!password || password.length < 12)
     throw new Error(
       "Définir SEED_PASSWORD (12 caractères minimum) pour les comptes distants.",
     );
-  const accounts = [
-    ["lina", "Lina", "gym_sqy", "beginner", "Remise en forme", ["Musculation", "Cardio"], [[2, 1080, 1140], [4, 1110, 1200], [6, 600, 660]]],
-    ["sami", "Sami", "gym_sqy", "intermediate", "Régularité", ["Musculation", "Cardio"], [[2, 1080, 1140], [5, 1080, 1170], [7, 600, 690]]],
-    ["nora", "Nora", "gym_paris", "beginner", "Cardio", ["Cardio", "Fitness"], [[1, 1050, 1140], [3, 1080, 1170], [6, 660, 720]]],
-    ["jade", "Jade", "gym_sqy", "intermediate", "Travailler la mobilité", ["Yoga", "Fitness"], [[1, 720, 780], [4, 1110, 1200], [7, 630, 720]]],
-    ["malik", "Malik", "gym_sqy", "advanced", "Améliorer mon endurance", ["Cardio", "Cross-training"], [[2, 450, 510], [5, 1080, 1170], [6, 600, 690]]],
-    ["ines", "Inès", "gym_versailles", "beginner", "Reprendre le sport", ["Fitness", "Cardio"], [[1, 1080, 1140], [3, 720, 780], [6, 570, 630]]],
-    ["theo", "Théo", "gym_paris", "intermediate", "Gagner en force", ["Musculation", "Cross-training"], [[2, 1080, 1170], [4, 1080, 1170], [7, 660, 750]]],
-    ["zoe", "Zoé", "gym_boisdarcy", "beginner", "Mieux bouger au quotidien", ["Yoga", "Cardio"], [[3, 1080, 1140], [5, 1080, 1140], [6, 600, 660]]],
-    ["yanis", "Yanis", "gym_montigny", "advanced", "Préparer une course", ["Cardio", "Musculation"], [[1, 450, 510], [4, 1080, 1170], [7, 540, 630]]],
-    ["emma", "Emma", "gym_voisins", "intermediate", "Renforcer le dos", ["Yoga", "Musculation"], [[2, 720, 780], [4, 1080, 1140], [6, 660, 720]]],
-    ["leo", "Léo", "gym_saintcyr", "beginner", "Tenir deux entraînements par semaine", ["Fitness", "Cross-training"], [[1, 1080, 1140], [3, 1080, 1140], [7, 600, 660]]],
-  ];
+  const accounts = demoMembers(remote);
   const ids = {};
-  for (const [key, name, gymId, level, goal, sports, slots] of accounts) {
+  for (const account of accounts) {
+    const { key, name, gymId, level, goal, sports, slots } = account;
     // Fixed namespace, never adopts an unrelated account with a matching email.
     const uid = `GymMateSeed${key[0].toUpperCase()}${key.slice(1)}2026`;
     const email = `${key}@gymmate.example`;
@@ -146,6 +142,7 @@ if (!gymsOnly) {
       const existing = await auth.getUser(uid);
       if (existing.email !== email)
         throw new Error(`Collision UID ${uid}: compte non géré par ce seed.`);
+      if (needsRename(account, existing.displayName)) await auth.updateUser(uid, { displayName: name });
     } catch (error) {
       if (error.code !== "auth/user-not-found") throw error;
       await auth.createUser({ uid, email, password, displayName: name });
@@ -171,6 +168,15 @@ if (!gymsOnly) {
         if (!member.exists) tx.create(memberRef, publicProfile);
       }
       const current = profile.exists ? profile.data() : publicProfile;
+      if (needsRename(account, current.displayName)) {
+        tx.update(profileRef, { displayName: name, updatedAt: serverDate() });
+        current.displayName = name;
+      }
+      for (const snapshot of [member, directory]) {
+        if (snapshot.exists && current.displayName === name && needsRename(account, snapshot.get("displayName"))) {
+          tx.update(snapshot.ref, { displayName: name });
+        }
+      }
       if (!directory.exists && typeof current.gymId === "string" &&
           typeof current.displayName === "string" && Array.isArray(current.sports)) {
         const { displayName, sports, gymId } = current;
@@ -178,6 +184,14 @@ if (!gymsOnly) {
       }
     });
   }
+  if (!membersOnly) await seedSessions(ids);
+  console.log("Comptes de démonstration vérifiés : " + accounts.length);
+  console.table(accounts.map(({ key, name, gymId }) => ({
+    salle: gyms[gymId].name, prénom: name, email: key + "@gymmate.example",
+  })));
+}
+
+async function seedSessions(ids) {
   const members = [ids.lina, ids.sami].sort();
   const pairId = members.join("__");
   const requestData = (status, hours) => ({
@@ -265,7 +279,7 @@ if (!gymsOnly) {
     });
     tx.create(db.doc(`chats/${pairId}/messages/seedHello`), {
       senderId: ids.lina,
-      text: "Salut Sami, prêt pour notre séance ?",
+      text: "Salut, prêt pour notre séance ?",
       createdAt: at(-2),
     });
     tx.create(db.doc(`chats/${pairId}/messages/seedReply`), {
@@ -355,14 +369,8 @@ if (!gymsOnly) {
     senderId: ids.jade,
     receiverId: ids.lina,
     members: [ids.jade, ids.lina].sort(),
-    sport: "Fitness",
+    sport: "Cardio",
   });
-  console.log(`Comptes : ${accounts.map(([key]) => `${key}@gymmate.example`).join(", ")}`);
-  console.log(
-    remote
-      ? "Mot de passe : valeur fournie dans SEED_PASSWORD (comptes nouveaux uniquement)."
-      : "Mot de passe local : GymMateDemo2026!",
-  );
 }
 console.log(
   JSON.stringify(
@@ -370,7 +378,7 @@ console.log(
       projectId,
       created,
       preserved: skipped,
-      linkedFixtures: gymsOnly ? "omitted" : "created or preserved",
+      linkedFixtures: gymsOnly || membersOnly ? "omitted" : "created or preserved",
     },
     null,
     2,

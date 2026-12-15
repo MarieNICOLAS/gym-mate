@@ -11,6 +11,7 @@ pages 7, 17–29. Les écrans du parcours utilisent les services Firestore exist
 | `memberProfilesV1/{uid}`       | displayName, city, level, goal, sports, availability, bio, photoURL?, age?, sex?, gymId                           | Projection sportive vérifiée, liste limitée à la salle de l'utilisateur     |
 | `gymMemberDirectory/{uid}`    | displayName, sports, gymId                                                                                       | Annuaire limité à la salle du compte connecté |
 | `gyms/{gymId}`                 | name, city, address, createdAt ; location?, geohash?, description?, hours?, website?, email?, phone?              | Catalogue administré, lecture connectée, aucune écriture cliente            |
+| `planningVersions/{id}` | updatedAt | Horodatage privé du compte ou de la paire, lecture par identifiant uniquement |
 | `trainingRequests/{requestId}` | senderId, receiverId, members, gymId, sport, startsAt, endsAt, timeZone, message?, status, createdAt, respondedAt | Deux participants, création pending, réponse uniquement du destinataire     |
 | `relations/{pairId}`           | members, gymId, sourceRequestId, createdAt                                                                        | Une relation par paire, créée lors de la première acceptation               |
 | `trainingSessions/{requestId}` | requestId, relationId, members, gymId, sport, startsAt, endsAt, timeZone, status, createdAt, updatedAt            | Une séance par demande acceptée                                             |
@@ -67,6 +68,16 @@ séparateurs exigeraient une autre convention, comme le signale le PDF p. 25.
 - Pas de lastMessage/updatedAt dans les chats : ce sont des extensions facultatives
   du PDF. On évite d'introduire des données redondantes non maintenues.
 
+## Conflits de calendrier
+
+Une demande envoyée en attente réserve le créneau de son expéditeur jusqu’au refus ou au début prévu. En cas d’acceptation, la séance prend le relais. Deux créneaux contigus sont admis. La vérification utilise des intervalles ouverts à droite. Une demande reçue réserve le créneau du destinataire seulement à l’acceptation.
+
+`checkCalendar` lit dans la transaction la version du compte qui agit et, à l’envoi, la version de la paire. Les requêtes serveur lisent ensuite les demandes en attente puis les séances du compte dont la fin est postérieure au début proposé. Cet ordre évite de manquer une demande qui devient une séance entre les deux lectures. Le contrôle des demandes inverses concerne uniquement le partenaire choisi. Aucun calendrier tiers n’est exposé.
+
+Les requêtes de liste sont externes à la transaction. L’écriture de la version avec la demande ou l’acceptation permet à Firestore de rejouer le contrôle si une autre opération de l’application a modifié la même version. L’index composite de `trainingSessions` combine `members` en appartenance et `endsAt` croissant. Les règles et l’index doivent être présents sur l’environnement cible avant d’utiliser cette version.
+
+**Limite.** Une écriture directe ou une ancienne version de l’application peut ignorer ce protocole. Les règles restreignent les participants et les changements de statut mais ne recherchent pas les intersections. Pour une garantie globale, centraliser les réservations dans un service de confiance et fermer les écritures concurrentes hors de ce service. Les demandes expirées restent dans l’historique sous leur statut de stockage initial.
+
 ## Acceptation et cohérence
 
 `createDatabaseService(db, user.uid).respondToRequest(id, 'accepted')` lit la demande
@@ -74,7 +85,8 @@ et la relation avant toute écriture, puis écrit dans **une seule transaction**
 
 1. demande accepted + respondedAt ;
 2. relation et chat s'ils n'existent pas ;
-3. séance dont l'identifiant est requestId.
+3. séance dont l’identifiant est requestId,
+4. version du calendrier du destinataire.
 
 Les règles vérifient les documents après la transaction avec getAfter et refusent une
 acceptation isolée. Elles refusent aussi les changements de participants/créneau et
@@ -126,12 +138,12 @@ Interface des émulateurs : http://127.0.0.1:4000.
 | sami@gymmate.example | GymMateDemo2026!   | gym_sqy   |
 | nora@gymmate.example | GymMateDemo2026!   | gym_paris |
 
-Le seed crée 7 salles réelles et 11 comptes Auth de démonstration avec leur profil sportif.
+Le seed crée 7 salles réelles et 56 comptes Auth de démonstration en local avec leur profil sportif.
 Sur un import local existant, relancer le seed pour actualiser les anciennes fiches
 fictives et les horaires des séances de démonstration issus de l'ancien seed.
 Chaque profil créé par cette version comprend trois disponibilités hebdomadaires.
-Lina dispose de cinq séances planifiées, d'une séance terminée, d'une séance annulée
-et d'une demande reçue en attente. Les séances relient Lina à Sami ou à Malik.
+Marie dispose de cinq séances planifiées, d'une séance terminée, d'une séance annulée
+et d'une demande reçue en attente. Les séances relient Marie à Pierre ou à Louis.
 Les autres adresses de démonstration sont affichées à la fin du seed.
 Les dates futures sont calculées au premier lancement. Une nouvelle exécution préserve
 les documents, mots de passe et dates existants : elle ne supprime ni ne réinitialise rien.

@@ -1,3 +1,4 @@
+import { checkSchedule, overlaps, requestStatus, ScheduleConflict } from "./training.ts";
 import {
     collection,
     deleteField,
@@ -6,6 +7,7 @@ import {
     getDoc,
     getDocFromServer,
     getDocs,
+    getDocsFromServer,
     limit,
     onSnapshot,
     orderBy,
@@ -87,6 +89,11 @@ export function createDatabaseService(db: Firestore, uid: string) {
       ? ({ ...result.data(), id: result.id } as WithId<T>)
       : null;
   }
+  // A local optimistic snapshot is not a server acknowledgement after a failed write.
+  async function confirmed<T>(path: string): Promise<T | null> {
+    const snapshot = await getDocFromServer(doc(db, path));
+    return snapshot.exists() && !snapshot.metadata.hasPendingWrites ? snapshot.data() as T : null;
+  }
   async function list<T>(
     path: string,
     ...constraints: QueryConstraint[]
@@ -94,6 +101,46 @@ export function createDatabaseService(db: Firestore, uid: string) {
     const result = await getDocs(query(collection(db, path), ...constraints));
     return result.docs.map((d) => ({ ...d.data(), id: d.id }) as WithId<T>);
   }
+  // The Web SDK cannot query inside tx.get. Read version documents first.
+  // Concurrent submissions touching the same account or pair force a fresh check.
+  async function checkCalendar(
+    tx: Transaction,
+    id: string,
+    slot: Pick<TrainingRequest, "startsAt" | "endsAt">,
+    recipient?: string,
+  ) {
+    const versions = [doc(db, "planningVersions", uid)];
+    if (recipient) versions.push(doc(db, "planningVersions", pairFor(uid, recipient).id));
+    await Promise.all(versions.map((ref) => tx.get(ref)));
+    const pending = (field: "senderId" | "receiverId") => getDocsFromServer(query(
+      collection(db, "trainingRequests"), where(field, "==", uid), where("status", "==", "pending"),
+    ));
+    const [outgoing, incoming] = await Promise.all([
+      pending("senderId"), recipient ? pending("receiverId") : undefined,
+    ]);
+    // Read sessions AFTER pending requests so an acceptance cannot fall between reads.
+    const planned = await getDocsFromServer(query(
+      collection(db, "trainingSessions"), where("members", "array-contains", uid),
+      where("endsAt", ">", slot.startsAt),
+    ));
+    const now = Date.now();
+    checkSchedule(
+      slot,
+      outgoing.docs.filter((r) => r.id !== id).map((r) => r.data() as TrainingRequest),
+      planned.docs.filter((s) => s.id !== id).map((s) => s.data() as TrainingSession),
+      now,
+    );
+    if (incoming?.docs.some((row) => {
+      const r = row.data() as TrainingRequest;
+      return r.senderId === recipient && requestStatus(r, now) === "pending" && overlaps(slot, r);
+    })) {
+      throw new ScheduleConflict("Ce partenaire t’a déjà proposé ce créneau. Consulte tes demandes reçues.");
+    }
+    return () => {
+      for (const ref of versions) tx.set(ref, { updatedAt: serverTimestamp() });
+    };
+  }
+
   return {
     async ensureProfile(displayName: string) {
       const ref = doc(db, "users", uid);
@@ -225,10 +272,14 @@ export function createDatabaseService(db: Firestore, uid: string) {
       };
       // Creation-only rules prevent replacing an existing request on retry.
       try {
-        await setDoc(doc(db, "trainingRequests", id), data);
+        await runTransaction(db, async (tx) => {
+          const advance = await checkCalendar(tx, id, input, input.receiverId);
+          advance();
+          tx.set(doc(db, "trainingRequests", id), data);
+        });
         return "created" as const;
       } catch (error) {
-        const existing = await read<TrainingRequest>(
+        const existing = await confirmed<TrainingRequest>(
           `trainingRequests/${id}`,
         ).catch(() => null);
         if (
@@ -247,16 +298,38 @@ export function createDatabaseService(db: Firestore, uid: string) {
       }
     },
     getRequest: (id: string) => read<TrainingRequest>(`trainingRequests/${id}`),
-    subscribeToPendingRequestCount: (onCount: (count: number) => void) =>
-      onSnapshot(
+    subscribeToPendingRequestCount(onCount: (count: number) => void) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const stop = onSnapshot(
         query(
           collection(db, "trainingRequests"),
           where("receiverId", "==", uid),
           where("status", "==", "pending"),
         ),
-        (snapshot) => onCount(snapshot.size),
-        () => onCount(0),
-      ),
+        (snapshot) => {
+          clearTimeout(timer);
+          const requests = snapshot.docs.map((row) => row.data() as TrainingRequest);
+          function refresh() {
+            const now = Date.now();
+            const pending = requests.filter((r) => requestStatus(r, now) === "pending");
+            if (pending.length) {
+              const next = pending.reduce((min, r) => Math.min(min, r.startsAt.toMillis()), Infinity);
+              timer = setTimeout(refresh, Math.min(2147483647, Math.ceil(next - now)));
+            }
+            onCount(pending.length);
+          }
+          refresh();
+        },
+        () => {
+          clearTimeout(timer);
+          onCount(0);
+        },
+      );
+      return () => {
+        stop();
+        clearTimeout(timer);
+      };
+    },
     listRequests: (
       direction: "received" | "sent",
       status?: TrainingRequest["status"],
@@ -293,8 +366,10 @@ export function createDatabaseService(db: Firestore, uid: string) {
             if (r.startsAt.toMillis() <= Date.now())
               throw new Error("Ce créneau est passé.");
             const { id: p, members } = pairFor(r.senderId, r.receiverId);
+            const advance = await checkCalendar(tx, id, r);
             const relationRef = doc(db, "relations", p);
             const relation = await tx.get(relationRef); // All reads precede all writes.
+            advance();
             if (!relation.exists()) {
               tx.set(relationRef, {
                 members,
@@ -333,7 +408,7 @@ export function createDatabaseService(db: Firestore, uid: string) {
       } catch (error) {
         // A competing acceptance can commit before rule evaluation of this write.
         // Recheck the resulting state, without relaxing any rule or repeating writes.
-        const current = await read<TrainingRequest>(
+        const current = await confirmed<TrainingRequest>(
           `trainingRequests/${id}`,
         ).catch(() => null);
         if (current?.status === decision && current.receiverId === uid)
@@ -413,7 +488,7 @@ export function createDatabaseService(db: Firestore, uid: string) {
           createdAt: serverTimestamp(),
         });
       } catch (error) {
-        const existing = await read<Message>(path).catch(() => null);
+        const existing = await confirmed<Message>(path).catch(() => null);
         if (!existing || existing.senderId !== uid || existing.text !== text)
           throw error;
       }

@@ -19,7 +19,15 @@ npm run db:seed
 npm start
 ```
 
-Le seed affiche les identifiants locaux. Pour une première acceptation sur une base neuve, utiliser Sami et Jade, puis Nora pour vérifier l'accès extérieur. Lina et Sami ont déjà une conversation.
+Le seed affiche les identifiants locaux. Pour une première acceptation sur une base neuve, utiliser Pierre (`sami@gymmate.example`) et Jeanne (`jade@gymmate.example`), puis Claire (`nora@gymmate.example`) pour vérifier l’accès extérieur. Marie et Pierre ont déjà une conversation.
+
+## Téléphone Android avec Expo Go
+
+Installer [Expo Go pour Android SDK 57](https://expo.dev/go?device=true&platform=android&sdkVersion=57). Si Android refuse de remplacer la version 58, désinstaller Expo Go avant de réinstaller la version 57. Cette opération peut effacer les données locales de l’application sur le téléphone.
+
+Avec la configuration locale par défaut, laisser Firebase et Metro actifs sur le PC. Installer [Android Platform-Tools](https://developer.android.com/tools/releases/platform-tools) dans le PATH ou extraire le dossier `platform-tools` directement dans le dossier utilisateur. Activer le débogage USB, brancher le téléphone et autoriser uniquement son propre PC. Dans un autre terminal, lancer `npm run android:usb`. Ouvrir `exp://127.0.0.1:8081` dans Expo Go. Garder le câble branché. Répéter la commande après une reconnexion USB. Désactiver le débogage une fois les tests terminés.
+
+La commande redirige Auth, Firestore et Metro sur leurs ports locaux par défaut (9099, 8080 et 8081). Elle ne lance aucun serveur et ne modifie pas la configuration du Web.
 
 ## Configuration Firebase
 
@@ -34,7 +42,7 @@ La sélection du mode est obligatoire dans `.env.local`. Le module `src/services
 La couche de données complète (types, services, règles, index et seeds) est documentée
 dans [docs/database.md](docs/database.md). Démarrage local : `npm run db:emulators`,
 puis `npm run db:seed` dans un autre terminal. Le projet local `demo-gymmate` reçoit
-7 salles réelles et 11 comptes de démonstration, dont Lina, Sami et Nora.
+7 salles réelles et 56 comptes de démonstration, soit huit par salle. Pour mettre à jour uniquement les comptes locaux sur une base déjà initialisée, utiliser `npm run db:members`. Les anciens identifiants de connexion sont conservés.
 Tests : `npm run typecheck` et `npm run db:test` (Node 22.18+/24 LTS et Java 21+).
 Les coordonnées des salles sont prévues pour la future recherche par distance.
 Les profils, la découverte, les demandes, les séances et les conversations sont reliés à Firestore.

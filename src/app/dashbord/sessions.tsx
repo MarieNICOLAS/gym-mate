@@ -1,3 +1,4 @@
+import { displayZone, sessionStatus } from "../../services/training";
 import { Link } from "expo-router";
 import { useRefreshOnFocus, useScreenTime } from "../../hooks/use-refresh-on-focus";
 import { useCallback, useRef, useState } from "react";
@@ -17,7 +18,7 @@ import type { TrainingSession, WithId } from "../../types/database";
 
 type Row = WithId<TrainingSession> & { partner: string; gym: string };
 type State = { uid: string; loading: boolean; error: boolean; sessions: Row[] };
-const labels = { planned: "Prévue", done: "Terminée", cancelled: "Annulée" };
+const labels = { planned: "Prévue", ongoing: "En cours", elapsed: "À confirmer", done: "Terminée", cancelled: "Annulée" };
 
 export default function SessionsPage() {
   const { user } = useAuth();
@@ -121,6 +122,7 @@ export default function SessionsPage() {
       ? session.status === "planned" && session.endsAt.toMillis() > now
       : session.status !== "planned" || session.endsAt.toMillis() <= now,
   );
+  if (view === "history") sessions.reverse();
   return (
     <ScrollView style={styles.screen} contentContainerStyle={page.content}>
       <Text accessibilityRole="header" style={page.title}>
@@ -179,12 +181,12 @@ export default function SessionsPage() {
         <View key={session.id} style={[page.card, { borderRadius: 6 }]}>
           <Text style={page.heading}>{session.partner}</Text>
           <Text style={styles.text}>
-            {session.sport} · {labels[session.status]}
+            {session.sport} · {labels[sessionStatus(session, now)]}
           </Text>
           <Text style={styles.text}>{session.gym}</Text>
           <Text style={styles.text}>
             {session.startsAt.toDate().toLocaleString("fr-FR", {
-              timeZone: session.timeZone || "Europe/Paris",
+              timeZone: displayZone(session.timeZone),
               day: "numeric",
               month: "long",
               year: "numeric",
@@ -192,7 +194,7 @@ export default function SessionsPage() {
               minute: "2-digit",
             })} -{" "}
             {session.endsAt.toDate().toLocaleTimeString("fr-FR", {
-              timeZone: session.timeZone || "Europe/Paris",
+              timeZone: displayZone(session.timeZone),
               hour: "2-digit",
               minute: "2-digit",
             })}
@@ -208,15 +210,16 @@ export default function SessionsPage() {
                 >
                   <Text style={styles.buttonText}>Marquer terminée</Text>
                 </Pressable>
-              ) : null}
-              <Pressable
-                accessibilityRole="button"
-                disabled={busy}
-                style={[styles.button, styles.buttonOutline]}
-                onPress={() => void change(session.id, "cancelled")}
-              >
-                <Text style={styles.buttonText}>Annuler la séance</Text>
-              </Pressable>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy}
+                  style={[styles.button, styles.buttonOutline]}
+                  onPress={() => void change(session.id, "cancelled")}
+                >
+                  <Text style={styles.buttonText}>Annuler la séance</Text>
+                </Pressable>
+              )}
             </View>
           ) : null}
         </View>

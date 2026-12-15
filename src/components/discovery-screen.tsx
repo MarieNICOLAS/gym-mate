@@ -1,3 +1,4 @@
+import { displayZone } from "../services/training";
 import { Link } from "expo-router";
 import { useCallback, useState } from "react";
 import { useRefreshOnFocus, useScreenTime } from "../hooks/use-refresh-on-focus";
@@ -465,7 +466,7 @@ export function DiscoveryScreen({ search = false }: { search?: boolean }) {
                     <Text style={home.sessionTitle}>{session.sport}</Text>
                     <Text style={home.sessionTime}>
                       {session.startsAt.toDate().toLocaleString("fr-FR", {
-                        timeZone: session.timeZone || "Europe/Paris",
+                        timeZone: displayZone(session.timeZone),
                         weekday: "short",
                         day: "numeric",
                         month: "short",

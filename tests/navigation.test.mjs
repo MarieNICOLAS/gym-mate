@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fallbackForPath, isOwnChatId, chatLoadError } from "../src/services/navigation.ts";
+import { notificationChat, fallbackForPath, isOwnChatId, chatLoadError } from "../src/services/navigation.ts";
 
 test("Sans historique, les fiches reviennent à leur liste et les onglets à Découvrir", () => {
   assert.equal(fallbackForPath("/dashbord/chat/A__B", true), "/dashbord/chats");
@@ -30,4 +30,13 @@ test("Les erreurs de conversation ne divulguent pas le message du serveur", () =
   assert.match(chatLoadError({ code: "not-found" }), /introuvable/);
   assert.match(chatLoadError({ code: "unavailable" }), /réseau/);
   assert.doesNotMatch(chatLoadError(new Error("privé")), /privé/);
+});
+
+test("notifications : compte, paire et conversation active sont vérifiés", () => {
+  const data = { uid: "Bob", chatId: "Alice__Bob" };
+  assert.equal(notificationChat(data, "Bob", "/dashbord/homepage"), "Alice__Bob");
+  assert.equal(notificationChat(data, "Bob", "/dashbord/chat/Alice__Bob"), null);
+  assert.equal(notificationChat(data, "Alice", "/dashbord/homepage"), null);
+  assert.equal(notificationChat({ ...data, chatId: "Alice__Carol" }, "Bob", "/"), null);
+  assert.equal(notificationChat(undefined, "Bob", "/"), null);
 });

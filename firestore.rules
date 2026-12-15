@@ -150,6 +150,13 @@ service cloud.firestore {
           && d == {'displayName': p.displayName, 'sports': p.sports.removeAll(prenatalSports()), 'gymId': p.gymId};
       }
     }
+    // No calendar data here. Only the account or either participant can advance a version.
+    match /planningVersions/{id} {
+      allow get: if own(id) || validPairKey(id);
+      allow create, update: if (own(id) || validPairKey(id))
+        && request.resource.data.keys().hasOnly(['updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+    }
     match /trainingRequests/{id} {
       allow read: if signedIn() && (resource.data.senderId == request.auth.uid || resource.data.receiverId == request.auth.uid);
       allow create: if signedIn()
@@ -201,7 +208,7 @@ service cloud.firestore {
       allow update: if member(resource.data) && resource.data.status == 'planned'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
         && request.resource.data.updatedAt == request.time
-        && (request.resource.data.status == 'cancelled'
+        && ((request.resource.data.status == 'cancelled' && resource.data.endsAt > request.time)
           || (request.resource.data.status == 'done' && resource.data.endsAt <= request.time));
       allow delete: if false;
     }

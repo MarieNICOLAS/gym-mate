@@ -1,5 +1,7 @@
 # GymMate | Revue stricte du 14 décembre 2026
 
+**Sprint 3 du 14 décembre.** La [revue des demandes, du calendrier et des messages](sprint-3.md) complète cet audit historique. Les contrôles de concurrence et d’accès restent à confirmer sur émulateurs.
+
 **Mise à jour après le sprint 2.** Cet audit décrit la révision initiale indiquée ci-dessous. La découverte restreinte et Mes relations sont depuis intégrées. Les cartes et les cinq onglets ont été alignés sur le sujet. Consulter le [suivi](suivi.md) pour les résultats actuels et les vérifications restantes.
 
 **Décision proposée · différer le dépôt Teams.** Le parcours métier est largement codé jusqu’à J9. Le rendu ne permet pas encore de reproduire et de prouver ce parcours sur un autre poste. Le risque principal concerne la livraison, la visibilité entre salles et les preuves de fonctionnement.

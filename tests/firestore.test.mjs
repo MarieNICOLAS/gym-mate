@@ -38,6 +38,11 @@ const input = () => ({
   timeZone: "Europe/Paris",
   message: "À demain !",
 });
+const laterInput = () => ({
+  ...input(),
+  startsAt: Timestamp.fromMillis(Date.now() + 172800000),
+  endsAt: Timestamp.fromMillis(Date.now() + 176400000),
+});
 const profile = (gymId = "gym_sqy") => ({
   displayName: "Sportif",
   city: "Guyancourt",
@@ -329,30 +334,18 @@ test("demande : création, retry stable, listes reçues/envoyées, tiers refusé
   );
   assert.equal((await service("Alice").listRequests("sent")).length, 1);
   await assertFails(service("Carol").getRequest("request1"));
-  await assertFails(
-    service("Alice").sendRequest("otherGym", {
-      ...input(),
-      receiverId: "Carol",
-    }),
-  );
-  await assertFails(
-    service("Alice").sendRequest("past", {
-      ...input(),
-      startsAt: Timestamp.fromMillis(0),
-    }),
-  );
-  await assertFails(
-    service("Alice").sendRequest("end", {
-      ...input(),
-      endsAt: Timestamp.fromMillis(0),
-    }),
-  );
-  await assertFails(
-    service("Alice").sendRequest("long", {
-      ...input(),
-      message: "x".repeat(501),
-    }),
-  );
+  // Test server rules directly, without client-side calendar checks.
+  for (const [id, fields] of [
+    ["otherGym", { receiverId: "Carol", members: ["Alice", "Carol"] }],
+    ["past", { startsAt: Timestamp.fromMillis(0) }],
+    ["end", { endsAt: Timestamp.fromMillis(0) }],
+    ["long", { message: "x".repeat(501) }],
+  ]) {
+    await assertFails(setDoc(doc(dbFor("Alice"), "trainingRequests", id), {
+      ...i, senderId: "Alice", members, ...fields,
+      status: "pending", createdAt: stamp(), respondedAt: null,
+    }));
+  }
   await assert.rejects(
     service("Alice").sendRequest("self", { ...input(), receiverId: "Alice" }),
   );
@@ -367,6 +360,52 @@ test("demande : création, retry stable, listes reçues/envoyées, tiers refusé
     }),
   );
 });
+test("agenda : concurrence entre appareils, doublon inverse et séance déjà planifiée", async () => {
+  const proposal = input();
+  const results = await Promise.allSettled(["a", "b"].map((id) =>
+    service("Alice").sendRequest(id, proposal)));
+  assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+  const sent = await service("Alice").listRequests("sent");
+  assert.equal(sent.length, 1);
+  await assert.rejects(service("Bob").sendRequest("inverse", {
+    ...proposal, receiverId: "Alice",
+  }), /déjà proposé/);
+  await service("Bob").respondToRequest(sent[0].id, "accepted");
+  await assert.rejects(service("Alice").sendRequest("duplicate", proposal), /séance prévue/);
+  await assertFails(getDoc(doc(dbFor("Carol"), "planningVersions/Alice")));
+  await assertFails(setDoc(doc(dbFor("Carol"), "planningVersions/Alice__Bob"), { updatedAt: stamp() }));
+  await assertFails(setDoc(doc(dbFor("Alice"), "planningVersions/Alice"), { updatedAt: stamp(), extra: true }));
+});
+
+test("agenda : deux partenaires proposent le même créneau au même destinataire", async () => {
+  await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "users/Dave"), profile()));
+  const proposal = input();
+  await service("Alice").sendRequest("a", proposal);
+  await service("Dave").sendRequest("b", proposal);
+  const decisions = await Promise.allSettled(["a", "b"].map((id) =>
+    service("Bob").respondToRequest(id, "accepted")));
+  assert.equal(decisions.filter((result) => result.status === "fulfilled").length, 1);
+  const bob = service("Bob");
+  assert.equal((await bob.listSessions()).length, 1);
+  const pending = await bob.listRequests("received", "pending");
+  assert.equal(pending.length, 1);
+  await assert.rejects(bob.respondToRequest(pending[0].id, "accepted"), /séance prévue/);
+  await assertSucceeds(bob.respondToRequest(pending[0].id, "rejected"));
+});
+
+test("une demande expirée ne compte plus dans les invitations", async () => {
+  await service("Alice").sendRequest("expired", input());
+  await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), "trainingRequests/expired"), {
+    startsAt: Timestamp.fromMillis(0),
+  }));
+  const bob = service("Bob");
+  const count = await new Promise((resolve) => {
+    const stop = bob.subscribeToPendingRequestCount((n) => { stop(); resolve(n); });
+  });
+  assert.equal(count, 0);
+  await assert.rejects(bob.respondToRequest("expired", "accepted"), /passé/);
+});
+
 test("refus : destinataire uniquement, aucune relation créée", async () => {
   await service("Alice").sendRequest("r", input());
   await assert.rejects(service("Alice").respondToRequest("r", "accepted"));
@@ -457,7 +496,7 @@ test("acceptation concurrente/rejouée : une relation, un chat et une séance pa
     await service("Bob").respondToRequest("r", "accepted"),
     "already-processed",
   );
-  await service("Alice").sendRequest("r2", input());
+  await service("Alice").sendRequest("r2", laterInput());
   await service("Bob").respondToRequest("r2", "accepted");
   for (const uid of members) {
     const relations = await service(uid).listRelations();
@@ -493,6 +532,7 @@ test("séance : annulation conserve le chat, done seulement après la fin", asyn
       endsAt: Timestamp.fromMillis(0),
     }),
   );
+  await assertFails(service("Alice").changeSessionStatus("r2", "cancelled"));
   await assertSucceeds(service("Bob").changeSessionStatus("r2", "done"));
   await assertFails(deleteDoc(doc(dbFor("Alice"), "relations", pair)));
 });
@@ -545,7 +585,7 @@ test("messages : relation requise, auteur réel, immutabilité, tiers et texte v
       text: "Modifié",
     }),
   );
-  await service("Alice").sendRequest("r2", input());
+  await service("Alice").sendRequest("r2", laterInput());
   await service("Bob").respondToRequest("r2", "rejected");
   await assertSucceeds(
     service("Bob").sendMessage(pair, "reply", "Le chat reste ouvert"),
@@ -564,6 +604,30 @@ test("messages : relation requise, auteur réel, immutabilité, tiers et texte v
     );
   });
   assert.equal(messages.length, 2);
+});
+test("chat : un abonnement déjà ouvert reçoit le nouveau message une seule fois", { timeout: 15000 }, async () => {
+  const alice = service("Alice");
+  const bob = service("Bob");
+  await alice.sendRequest("live", input());
+  await bob.respondToRequest("live", "accepted");
+  let stop = () => {};
+  try {
+    const rows = await new Promise((resolve, reject) => {
+      let sent = false;
+      stop = bob.subscribeMessages(pair, (items) => {
+        if (!sent) {
+          sent = true;
+          void alice.sendMessage(pair, "liveMessage", "À demain").catch(reject);
+        } else if (items.some((item) => item.id === "liveMessage" && item.createdAt)) {
+          resolve(items);
+        }
+      }, reject);
+    });
+    assert.deepEqual(rows.map((item) => item.text), ["À demain"]);
+    await assert.rejects(alice.sendMessage(pair, "liveMessage", "Autre texte"));
+  } finally {
+    stop();
+  }
 });
 test("lecture des messages : accusé privé, lié à un message et monotone", async () => {
   await service("Alice").sendRequest("r", input());
@@ -616,10 +680,12 @@ test("seed complet et rejouable : comptes Auth, toutes les collections, aucune r
   const sami = service("GymMateSeedSami2026");
   const gyms = await lina.listGyms();
   const membersAtSqy = await lina.listGymMembers("gym_sqy");
+  assert.equal(membersAtSqy.length, 7);
   assert.deepEqual(
-    membersAtSqy.map((member) => member.id).sort(),
-    ["GymMateSeedJade2026", "GymMateSeedMalik2026", "GymMateSeedSami2026"],
+    membersAtSqy.map((member) => member.displayName).sort(),
+    ["Jeanne", "Louis", "Pierre", "Lucie", "Gabriel", "Cécile", "Antoine"].sort(),
   );
+  assert.equal((await lina.getProfile()).displayName, "Marie");
   assert.ok(membersAtSqy.every((member) => member.availability.length >= 3));
   assert.equal(gyms.length, 7);
   assert.ok(

@@ -1,5 +1,11 @@
 # Vérification de la base
 
+## Sprint 3 du 14 décembre 2026
+
+22 scénarios recensés. La syntaxe du fichier de tests est valide. L’exécution a été interrompue par le contrôle automatique lors d’une requête de Firebase CLI vers le service de métadonnées cloud. Aucun résultat de cette suite n’est validé pour le sprint 3. Les 27 tests unitaires exécutés séparément ne testent pas les règles.
+
+Les nouveaux scénarios couvrent deux soumissions concurrentes, deux acceptations qui se chevauchent, la disparition d’une invitation expirée et la réception en direct sur un abonnement déjà ouvert. Le test d’historique vérifie aussi le refus d’une annulation après la fin. Les tests de demandes invalides appellent directement les règles pour isoler leur résultat des contrôles du formulaire.
+
 ## Sprint 2 du 14 décembre 2026
 
 La suite compte désormais 18 scénarios. Après un premier refus, les listes de relations et de chats doivent rester vides. Un tiers de la même salle doit pouvoir lire le profil tout en étant exclu de la relation, du chat et des messages en lecture comme en écriture. Le compte extérieur à la salle reste testé séparément.

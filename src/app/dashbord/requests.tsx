@@ -1,3 +1,4 @@
+import { displayZone, requestStatus, ScheduleConflict } from "../../services/training";
 import { useRefreshOnFocus, useScreenTime } from "../../hooks/use-refresh-on-focus";
 import {
     Link,
@@ -30,6 +31,7 @@ type State = {
 };
 const labels = {
   pending: "En attente",
+  expired: "Expirée",
   accepted: "Acceptée",
   rejected: "Refusée",
 };
@@ -127,9 +129,9 @@ export default function RequestsPage() {
         decision === "accepted" ? "Demande acceptée." : "Demande refusée.",
       );
       setAttempt((value) => value + 1);
-    } catch {
+    } catch (error) {
       setMessage(
-        "Réponse impossible. Vérifie le créneau et ta connexion, puis réessaie.",
+        error instanceof ScheduleConflict ? error.message : "Réponse impossible. Vérifie le créneau et ta connexion, puis réessaie.",
       );
     } finally {
       submitting.current = false;
@@ -202,11 +204,12 @@ export default function RequestsPage() {
             <Text style={page.heading}>{request.partner?.displayName || "Sportif"}</Text>
           </View>
           <Text style={styles.text}>
-            {request.sport} · {labels[request.status]}
+            {request.sport} · {labels[requestStatus(request, now)]}
           </Text>
           <Text style={styles.text}>
-            {request.startsAt.toDate().toLocaleString("fr-FR")} -{" "}
+            {request.startsAt.toDate().toLocaleString("fr-FR", { timeZone: displayZone(request.timeZone), dateStyle: "short", timeStyle: "short" })} -{" "}
             {request.endsAt.toDate().toLocaleTimeString("fr-FR", {
+              timeZone: displayZone(request.timeZone),
               hour: "2-digit",
               minute: "2-digit",
             })}
@@ -223,24 +226,18 @@ export default function RequestsPage() {
               <Link href="/dashbord/sessions" style={styles.link}>Mes séances</Link>
             </View>
           ) : null}
-          {direction === "received" && request.status === "pending" ? (
+          {direction === "received" && requestStatus(request, now) === "pending" ? (
             <View style={{ gap: 8 }}>
-              {request.startsAt.toMillis() <= now ? (
-                <Text style={styles.text}>
-                  Ce créneau est passé. Demande une nouvelle proposition.
+              <Pressable
+                accessibilityRole="button"
+                disabled={!!busy}
+                onPress={() => void respond(request.id, "accepted")}
+                style={styles.button}
+              >
+                <Text style={styles.buttonText}>
+                  {busy === request.id ? "Validation…" : "Accepter"}
                 </Text>
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={!!busy}
-                  onPress={() => void respond(request.id, "accepted")}
-                  style={styles.button}
-                >
-                  <Text style={styles.buttonText}>
-                    {busy === request.id ? "Validation…" : "Accepter"}
-                  </Text>
-                </Pressable>
-              )}
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 disabled={!!busy}

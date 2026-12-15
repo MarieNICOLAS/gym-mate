@@ -1,5 +1,10 @@
 # GymMate | Fiche PowerShell
 
+## Raccourcis Android et profils
+
+- `npm run android:usb` relie le téléphone Android physique aux ports locaux de Firebase et de Metro via ADB. Voir les [prérequis du téléphone](../README.md#téléphone-android-avec-expo-go).
+- `npm run db:members` complète les comptes sur une base locale existante et affiche les adresses. L’opération laisse les séances et les conversations intactes. Au premier démarrage sur une base vide, utiliser `npm run db:seed`.
+
 [Parcours et appels](parcours.md) · [Audit et recette](audit.md) · 14 décembre 2026
 
 ## Démarrer en local

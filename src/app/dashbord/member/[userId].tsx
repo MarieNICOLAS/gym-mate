@@ -1,3 +1,4 @@
+import { partnerSports, ScheduleConflict } from "../../../services/training";
 import { router, useLocalSearchParams } from "expo-router";
 import { FirebaseError } from "firebase/app";
 import { Timestamp } from "firebase/firestore";
@@ -60,7 +61,7 @@ function MemberDetail({ userId }: { userId: string }) {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [selectedSport, setSelectedSport] = useState<Sport>();
-  const sports = member?.sports ?? [];
+  const sports = partnerSports(member?.sports ?? [], profile?.sports ?? []);
   const sport = selectedSport && sports.includes(selectedSport) ? selectedSport : sports[0];
   const [date, setDate] = useState("");
   const [start, setStart] = useState("");
@@ -108,6 +109,8 @@ function MemberDetail({ userId }: { userId: string }) {
       startsAt.getTime() <= Date.now() ||
       endsAt <= startsAt
     ) {
+      requestId.current = null;
+      setLocked(false);
       setError(
         "Indique une date future et des heures valides, avec une fin après le début.",
       );
@@ -147,7 +150,11 @@ function MemberDetail({ userId }: { userId: string }) {
       });
     } catch (failure) {
       if (!mounted.current) return;
-      if (failure instanceof FirebaseError && failure.code === "permission-denied") {
+      if (failure instanceof ScheduleConflict) {
+        requestId.current = null;
+        setLocked(false);
+        setError(failure.message);
+      } else if (failure instanceof FirebaseError && failure.code === "permission-denied") {
         requestId.current = null;
         setLocked(false);
         const refreshed = await service.getMemberProfile(userId).catch(() => null);
@@ -241,7 +248,9 @@ function MemberDetail({ userId }: { userId: string }) {
                   onPress={() => setSelectedSport(option)}
                   style={[styles.button, sport !== option && styles.buttonOutline]}
                 >
-                  <Text style={styles.buttonText}>{option}</Text>
+                  <Text style={styles.buttonText}>
+                    {option}{profile?.sports.includes(option) ? " · En commun" : ""}
+                  </Text>
                 </Pressable>
               ))}
             </View>
@@ -272,6 +281,7 @@ function MemberDetail({ userId }: { userId: string }) {
               style={styles.input}
               placeholder="19:00"
             />
+            <Text style={styles.text}>Une demande envoyée bloque ton créneau jusqu’à la réponse ou l’expiration.</Text>
             <Text style={styles.label}>Message facultatif</Text>
             <TextInput
               accessibilityLabel="Message"

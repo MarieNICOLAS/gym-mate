@@ -1,3 +1,4 @@
+import { displayZone } from "../services/training";
 import { Link } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -41,7 +42,7 @@ export function UpcomingSessions({ gyms, upcoming, status, onRetry, stacked }: {
           {upcoming.slice(0, 3).map((session) => {
             const gymName = gyms.find((gym) => gym.id === session.gymId)?.name;
             const start = session.startsAt.toDate().toLocaleString("fr-FR", {
-              timeZone: session.timeZone || "Europe/Paris",
+              timeZone: displayZone(session.timeZone),
               weekday: "long",
               day: "numeric",
               month: "long",
